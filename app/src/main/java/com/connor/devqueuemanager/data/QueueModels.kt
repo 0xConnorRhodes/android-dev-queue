@@ -1,0 +1,79 @@
+package com.connor.devqueuemanager.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** One session as the web app's the server's clean() shapes it. Only the
+ *  fields the UI renders are kept; the cache stores the raw response
+ *  so nothing is lost across a re-parse. */
+data class Session(
+    val id: String,
+    val title: String,
+    val env: String,
+    val state: String,
+    val paused: Boolean,
+    val branch: String,
+    val scopes: List<String>,
+    val external: Boolean,
+    val displaySection: String, // queued | running | finished | hidden
+    val displayLabel: String,
+    val finishedAt: String?,
+    val reviewedAt: String?,
+)
+
+/** GET api/state, everything the web page renders. */
+data class QueueState(
+    val target: Int,
+    val enabled: Boolean,
+    val queued: List<Session>,
+    val running: List<Session>,
+    val finished: List<Session>,
+    val reviewed: List<Session>,
+    val tokenReset: String?, // "Tokens reset at ...", null when nothing waits
+) {
+    companion object {
+        fun parse(json: String): QueueState {
+            val o = JSONObject(json)
+            return QueueState(
+                target = o.getInt("target"),
+                enabled = o.getBoolean("enabled"),
+                queued = parseSessions(o.getJSONArray("queued")),
+                running = parseSessions(o.getJSONArray("running")),
+                finished = parseSessions(o.getJSONArray("finished")),
+                reviewed = parseSessions(o.getJSONArray("reviewed")),
+                tokenReset = o.optString("token_reset", "").takeIf { it.isNotEmpty() && it != "null" },
+            )
+        }
+
+        private fun parseSessions(arr: JSONArray?): List<Session> {
+            if (arr == null) return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val s = arr.optJSONObject(i) ?: return@mapNotNull null
+                Session(
+                    id = s.optString("id", ""),
+                    title = s.optString("title", ""),
+                    env = s.optString("env", ""),
+                    state = s.optString("state", ""),
+                    paused = s.optBoolean("paused", false),
+                    branch = s.optString("branch", ""),
+                    scopes = jsonArrayToStrings(s.optJSONArray("scopes")),
+                    external = s.optBoolean("external", false),
+                    displaySection = s.optString("display_section", ""),
+                    displayLabel = s.optString("display_label", ""),
+                    finishedAt = s.optString("finished_at", "").takeIf { it.isNotEmpty() && it != "null" },
+                    reviewedAt = s.optString("reviewed_at", "").takeIf { it.isNotEmpty() && it != "null" },
+                )
+            }
+        }
+
+        private fun jsonArrayToStrings(arr: JSONArray?): List<String> {
+            if (arr == null) return emptyList()
+            return (0 until arr.length()).mapNotNull { i -> arr.opt(i)?.toString() }
+        }
+    }
+}
+
+/** The target input lives in the UI as text; parse + range check together.
+ *  Returns null when the text is not a number in 0..10 (server range). */
+fun parseTarget(text: String): Int? =
+    text.trim().toIntOrNull()?.takeIf { it in 0..10 }

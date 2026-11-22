@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stacked queue bars, centered in the adaptive-icon safe zone -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,40 h40 a5,5 0 0 1 5,5 v2 a5,5 0 0 1 -5,5 h-40 a5,5 0 0 1 -5,-5 v-2 a5,5 0 0 1 5,-5 z" />
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M34,56 h30 a5,5 0 0 1 5,5 v2 a5,5 0 0 1 -5,5 h-30 a5,5 0 0 1 -5,-5 v-2 a5,5 0 0 1 5,-5 z" />
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M34,72 h20 a5,5 0 0 1 5,5 v2 a5,5 0 0 1 -5,5 h-20 a5,5 0 0 1 -5,-5 v-2 a5,5 0 0 1 5,-5 z" />
+</vector>

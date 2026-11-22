@@ -1,0 +1,147 @@
+package com.connor.devqueuemanager.data
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+import java.io.File
+
+sealed interface QueueUiState {
+    /** Cold start with no cache yet, render a loading state, not a blank screen. */
+    data object Loading : QueueUiState
+
+    /** The last known state: cached on launch, fresh once a fetch lands.
+     *  A failed refresh keeps the cached content (the error goes to the
+     *  snackbar raw). */
+    data class Ready(val state: QueueState) : QueueUiState
+
+    /** Refresh failed and there is no cache to show. */
+    data class Failed(val message: String) : QueueUiState
+}
+
+/** Owns the queue state: cache-first rendering, refresh on foreground /
+ *  manual / after every action, and the write actions themselves.
+ *
+ *  The web page reloads state after every action (even a failed one);
+ *  this does the same. The last successful GET api/state response is
+ *  persisted to a private file so the next launch renders the full UI
+ *  from cache before the network answers. */
+class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val refreshMutex = Mutex()
+    private val cacheDir = File(context.filesDir, "cache")
+    private val cacheFile = File(cacheDir, "state.json")
+
+    private val _ui = MutableStateFlow<QueueUiState>(initialState())
+    val ui: StateFlow<QueueUiState> = _ui.asStateFlow()
+
+    /** Raw error messages (API codes + server text, network exceptions) -
+     *  the snackbar text. Not sanitized anywhere. */
+    private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val errors: SharedFlow<String> = _errors.asSharedFlow()
+
+    private fun initialState(): QueueUiState = try {
+        QueueUiState.Ready(QueueState.parse(cacheFile.readText()))
+    } catch (_: Exception) {
+        QueueUiState.Loading
+    }
+
+    /** GET api/state, persist + publish on success; on failure publish the
+     *  raw error and keep whatever content was on screen. */
+    fun refresh() {
+        scope.launch {
+            refreshMutex.withLock {
+                try {
+                    val state = api.getState()
+                    persist(state)
+                    _ui.value = QueueUiState.Ready(state)
+                } catch (e: Exception) {
+                    val raw = e.message ?: e.toString()
+                    _errors.tryEmit(raw)
+                    if (_ui.value !is QueueUiState.Ready) {
+                        _ui.value = QueueUiState.Failed(raw)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun persist(state: QueueState) {
+        // The cache holds the raw parsed-source JSON semantics via re-parse:
+        // we persist the exact state fields so a cached render matches the
+        // full UI (all sections + target + enabled + token_reset).
+        cacheDir.mkdirs()
+        val tmp = File(cacheDir, "state.json.tmp")
+        tmp.writeText(stateToJson(state))
+        if (!tmp.renameTo(cacheFile)) {
+            cacheFile.writeText(stateToJson(state))
+            tmp.delete()
+        }
+    }
+
+    private fun stateToJson(s: QueueState): String = buildString {
+        append("{\"target\":").append(s.target)
+        append(",\"enabled\":").append(s.enabled)
+        append(",\"token_reset\":").append(s.tokenReset?.let { JSONObject.quote(it) } ?: "null")
+        append(",\"queued\":").append(sessionsToJson(s.queued))
+        append(",\"running\":").append(sessionsToJson(s.running))
+        append(",\"finished\":").append(sessionsToJson(s.finished))
+        append(",\"reviewed\":").append(sessionsToJson(s.reviewed))
+        append("}")
+    }
+
+    private fun sessionsToJson(list: List<Session>): String = list.joinToString(",", "[", "]") { s ->
+        buildString {
+            append('{')
+            append("\"id\":").append(JSONObject.quote(s.id)).append(',')
+            append("\"title\":").append(JSONObject.quote(s.title)).append(',')
+            append("\"env\":").append(JSONObject.quote(s.env)).append(',')
+            append("\"state\":").append(JSONObject.quote(s.state)).append(',')
+            append("\"paused\":").append(s.paused).append(',')
+            append("\"branch\":").append(JSONObject.quote(s.branch)).append(',')
+            append("\"scopes\":").append(s.scopes.joinToString(",", "[", "]") { JSONObject.quote(it) }).append(',')
+            append("\"external\":").append(s.external).append(',')
+            append("\"display_section\":").append(JSONObject.quote(s.displaySection)).append(',')
+            append("\"display_label\":").append(JSONObject.quote(s.displayLabel)).append(',')
+            append("\"finished_at\":").append(s.finishedAt?.let { JSONObject.quote(it) } ?: "null").append(',')
+            append("\"reviewed_at\":").append(s.reviewedAt?.let { JSONObject.quote(it) } ?: "null")
+            append('}')
+        }
+    }
+
+    /** Every write action POSTs, then reloads state regardless of outcome
+     *  (the web app calls load() after every action); failures surface raw
+     *  through [errors]. */
+    private fun act(then: () -> Unit) {
+        scope.launch {
+            refreshMutex.withLock { // keep the action off a concurrent refresh's heel
+                try {
+                    then()
+                } catch (e: Exception) {
+                    _errors.tryEmit(e.message ?: e.toString())
+                }
+            }
+            refresh()
+        }
+    }
+
+    fun setTarget(target: Int) = act { api.setConfig(target = target) }
+    fun setEnabled(enabled: Boolean) = act { api.setConfig(enabled = enabled) }
+    fun pause(id: String) = act { api.sessionAction(id, "pause") }
+    fun resume(id: String) = act { api.sessionAction(id, "resume") }
+    fun cancel(id: String) = act { api.sessionAction(id, "cancel") }
+    fun review(id: String) = act { api.sessionAction(id, "review") }
+    fun unreview(id: String) = act { api.sessionAction(id, "unreview") }
+    fun move(id: String, direction: String) = act { api.move(id, direction) }
+    fun reorder(order: List<String>) = act { api.reorder(order) }
+}

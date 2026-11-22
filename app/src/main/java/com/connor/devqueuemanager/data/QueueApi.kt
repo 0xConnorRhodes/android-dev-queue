@@ -1,0 +1,97 @@
+package com.connor.devqueuemanager.data
+
+import android.net.Uri
+import android.util.Log
+import com.connor.devqueuemanager.BuildConfig
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+/** The server's own error text surfaced raw, {"error": ...} when the body
+ *  carries it, the raw body when it does not, the status alone when the
+ *  body is empty. No friendly rewording anywhere (the user's apps show raw
+ *  system errors). */
+class ApiException(val code: Int, val body: String) : Exception(rawText(code, body)) {
+    companion object {
+        fun rawText(code: Int, body: String): String {
+            val serverError = try { JSONObject(body).optString("error", "") } catch (_: Exception) { "" }
+            return when {
+                serverError.isNotEmpty() -> "HTTP $code: $serverError"
+                body.isNotBlank() -> "HTTP $code: ${body.take(300)}"
+                else -> "HTTP $code"
+            }
+        }
+    }
+}
+
+/** Client of the dev session queue Flask API (the exact routes the web
+ *  page calls). Never talks to the database directly and never launches or
+ *  stops sessions, the daemon is the only actor that does. */
+class QueueApi(
+    private val key: String = BuildConfig.DEV_QUEUE_API_KEY,
+    private val baseUrl: String = BuildConfig.DEV_QUEUE_BASE_URL,
+) {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+    fun getState(): QueueState = QueueState.parse(call("api/state"))
+
+    fun setConfig(target: Int? = null, enabled: Boolean? = null) {
+        val body = JSONObject()
+        if (target != null) body.put("target", target)
+        if (enabled != null) body.put("enabled", enabled)
+        call("api/config", body)
+    }
+
+    fun sessionAction(id: String, action: String) {
+        // pause | resume | cancel | review | unreview
+        call("api/sessions/${Uri.encode(id)}/$action", JSONObject())
+    }
+
+    fun move(id: String, direction: String) {
+        val body = JSONObject().put("direction", direction)
+        call("api/sessions/${Uri.encode(id)}/move", body)
+    }
+
+    fun reorder(order: List<String>) {
+        val body = JSONObject().put("order", JSONArrayWrapper(order))
+        call("api/reorder", body)
+    }
+
+    private fun JSONArrayWrapper(values: List<String>) =
+        org.json.JSONArray().apply { values.forEach { put(it) } }
+
+    /** One request. Returns the response body; throws [ApiException] on any
+     *  non-2xx with the raw text, or the underlying exception message on
+     *  network failure. */
+    private fun call(path: String, body: JSONObject? = null): String {
+        val url = baseUrl + path
+        val req = Request.Builder()
+            .url(url)
+            .header("x-api-key", key)
+            .apply {
+                if (body != null) post(body.toString().toRequestBody(jsonType)) else get()
+            }
+            .build()
+        try {
+            client.newCall(req).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) throw ApiException(resp.code, text)
+                return text
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: Exception) {
+            // Network-layer failure: the exception message is the raw system
+            // error (e.g. "Failed to connect to queue.example.com ...").
+            Log.w("QueueApi", "call $path failed", e)
+            throw e
+        }
+    }
+}

@@ -1,0 +1,252 @@
+package com.connor.devqueuemanager
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.connor.devqueuemanager.data.QueueState
+import com.connor.devqueuemanager.data.QueueUiState
+import com.connor.devqueuemanager.data.Session
+import com.connor.devqueuemanager.ui.QueueActions
+import com.connor.devqueuemanager.ui.QueueScreen
+import kotlinx.coroutines.flow.MutableSharedFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private fun session(
+    id: String,
+    title: String,
+    section: String = "queued",
+    paused: Boolean = false,
+    external: Boolean = false,
+    label: String = "",
+    finishedAt: String? = null,
+) = Session(
+    id = id, title = title, env = "host-c", state = "queued", paused = paused,
+    branch = "t3/x", scopes = listOf("apps"), external = external,
+    displaySection = section, displayLabel = label, finishedAt = finishedAt,
+    reviewedAt = null,
+)
+
+/** Rung 1: render the full screen under Robolectric and assert section
+ *  rules, per-state buttons, badges, and empty states.
+ *
+ *  Existence assertions only (assertExists / exists()): under Robolectric
+ *  assertIsDisplayed misreports nodes as not displayed, see
+ *  the shared Robolectric graphics note
+ *  and-libstdcxx.md. The LazyColumn only composes near-viewport items, so
+ *  everything below the fold is reached with performScrollToNode first.
+ *  Display and overlap checks belong to the AVD e2e dumps + screenshots. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class QueueScreenUiTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    private class RecordingActions : QueueActions {
+        val calls = mutableListOf<String>()
+        override fun refresh() { calls.add("refresh") }
+        override fun setTarget(target: Int) { calls.add("target:$target") }
+        override fun setEnabled(enabled: Boolean) { calls.add("enabled:$enabled") }
+        override fun pause(id: String) { calls.add("pause:$id") }
+        override fun resume(id: String) { calls.add("resume:$id") }
+        override fun cancel(id: String) { calls.add("cancel:$id") }
+        override fun review(id: String) { calls.add("review:$id") }
+        override fun unreview(id: String) { calls.add("unreview:$id") }
+        override fun move(id: String, direction: String) { calls.add("move:$id:$direction") }
+        override fun reorder(order: List<String>) { calls.add("reorder:$order") }
+    }
+
+    private fun state(
+        queued: List<Session> = emptyList(),
+        running: List<Session> = emptyList(),
+        finished: List<Session> = emptyList(),
+        reviewed: List<Session> = emptyList(),
+        tokenReset: String? = null,
+        target: Int = 3,
+        enabled: Boolean = true,
+    ) = QueueState(target, enabled, queued, running, finished, reviewed, tokenReset)
+
+    private var recording: RecordingActions? = null
+
+    private fun exists(text: String): Boolean =
+        rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    /** Bring the node carrying [text] into the LazyColumn viewport. */
+    private fun scrollTo(text: String): SemanticsNodeInteraction {
+        rule.onNodeWithTag("queue-list").performScrollToNode(hasText(text))
+        rule.waitForIdle()
+        return rule.onNodeWithText(text)
+    }
+
+    private fun setContent(s: QueueUiState): RecordingActions {
+        val actions = RecordingActions()
+        recording = actions
+        rule.setContent {
+            QueueScreen(ui = s, errors = MutableSharedFlow(), actions = actions)
+        }
+        rule.waitForIdle()
+        return actions
+    }
+
+    @Test
+    fun allSectionsRender() {
+        setContent(QueueUiState.Ready(state(
+            queued = listOf(session("q1", "Alpha task")),
+            running = listOf(session("r1", "Beta work", section = "running")),
+            finished = listOf(session("f1", "Gamma done", section = "finished",
+                finishedAt = "2026-11-24T10:00:00Z")),
+            reviewed = listOf(session("v1", "Delta checked", section = "finished")),
+        )))
+        assertTrue(exists("Queued"))
+        assertTrue(exists("Alpha task"))
+        scrollTo("Running")
+        assertTrue(exists("Running"))
+        assertTrue(exists("Beta work"))
+        scrollTo("Gamma done")
+        assertTrue(exists("Finished"))
+        assertTrue(exists("completed 2026-11-24T10:00:00Z"))
+        scrollTo("Reviewed (1)")
+        assertTrue(exists("Reviewed (1)"))
+        // Reviewed entries are collapsed by default: title not composed.
+        assertTrue(!exists("Delta checked"))
+    }
+
+    @Test
+    fun emptyStates() {
+        setContent(QueueUiState.Ready(state()))
+        scrollTo("Queue is empty.")
+        assertTrue(exists("Queue is empty."))
+        scrollTo("Nothing running.")
+        assertTrue(exists("Nothing running."))
+        scrollTo("Nothing finished.")
+        assertTrue(exists("Nothing finished."))
+        // No reviewed section at all when empty.
+        assertTrue(!exists("Reviewed (0)"))
+    }
+
+    @Test
+    fun tokenBannerShownWhenPresent() {
+        setContent(QueueUiState.Ready(
+            state(tokenReset = "Tokens reset at Tue Nov 24, 9:00 AM CST")))
+        scrollTo("Tokens reset at Tue Nov 24, 9:00 AM CST")
+        assertTrue(exists("Tokens reset at Tue Nov 24, 9:00 AM CST"))
+    }
+
+    @Test
+    fun tokenBannerHiddenWhenNull() {
+        setContent(QueueUiState.Ready(state(tokenReset = null)))
+        assertTrue(!exists("Tokens reset at"))
+    }
+
+    @Test
+    fun queuedButtonsPerPausedState() {
+        val actions = setContent(QueueUiState.Ready(state(queued = listOf(
+            session("a", "Unpaused one"),
+            session("b", "Paused one", paused = true, external = true,
+                label = "waiting for token reset"),
+        ))))
+        scrollTo("Paused one")
+        assertTrue(exists("Resume"))
+        assertTrue(exists("external"))
+        assertTrue(exists("paused"))
+        assertTrue(exists("waiting for token reset"))
+
+        scrollTo("Unpaused one")
+        rule.onNodeWithText("Pause").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("pause:a"), actions.calls)
+    }
+
+    @Test
+    fun moveAndCancelButtonsFire() {
+        val actions = setContent(QueueUiState.Ready(state(queued = listOf(
+            session("a", "One"),
+            session("b", "Two"),
+        ))))
+        scrollTo("Two")
+        val ups = rule.onAllNodesWithContentDescription("Move up")
+        assertEquals(2, ups.fetchSemanticsNodes().size)
+        ups[1].performClick() // card "Two"
+        rule.waitForIdle()
+        assertEquals(listOf("move:b:up"), actions.calls)
+
+        val downs = rule.onAllNodesWithContentDescription("Move down")
+        downs[0].performClick() // card "One"
+        rule.waitForIdle()
+        assertEquals(listOf("move:b:up", "move:a:down"), actions.calls)
+
+        rule.onAllNodesWithText("Cancel")[0].performClick()
+        rule.waitForIdle()
+        assertEquals("cancel:a", actions.calls.last())
+    }
+
+    @Test
+    fun finishedReviews() {
+        val actions = setContent(QueueUiState.Ready(state(
+            finished = listOf(session("f1", "Done thing", section = "finished")),
+        )))
+        scrollTo("Done thing")
+        rule.onNodeWithText("Mark reviewed").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("review:f1"), actions.calls)
+    }
+
+    @Test
+    fun reviewedExpandsAndUnreviews() {
+        val actions = setContent(QueueUiState.Ready(state(
+            reviewed = listOf(session("v1", "Checked thing", section = "finished")),
+        )))
+        scrollTo("Reviewed (1)").performClick() // expand
+        rule.waitForIdle()
+        assertTrue(exists("Checked thing"))
+        scrollTo("Unreview")
+        rule.onNodeWithText("Unreview").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("unreview:v1"), actions.calls)
+    }
+
+    @Test
+    fun daemonToggleAndRefresh() {
+        val actions = setContent(QueueUiState.Ready(state(target = 3, enabled = true)))
+        assertTrue(exists("enabled"))
+        rule.onNodeWithText("Disable").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("enabled:false"), actions.calls)
+        scrollTo("Refresh")
+        rule.onNodeWithText("Refresh").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("enabled:false", "refresh"), actions.calls)
+    }
+
+    @Test
+    fun loadingStateRendersSpinnerOnly() {
+        setContent(QueueUiState.Loading)
+        assertTrue(!exists("Dev session queue"))
+    }
+
+    @Test
+    fun failedStateShowsRawMessage() {
+        setContent(QueueUiState.Failed("HTTP 401: Invalid API Key"))
+        assertTrue(exists("HTTP 401: Invalid API Key"))
+        assertTrue(exists("Retry"))
+        rule.onNodeWithText("Retry").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("refresh"), recording!!.calls)
+    }
+}

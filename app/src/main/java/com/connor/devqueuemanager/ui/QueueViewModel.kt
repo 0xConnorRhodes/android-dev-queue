@@ -1,0 +1,26 @@
+package com.connor.devqueuemanager.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import com.connor.devqueuemanager.QueueApp
+import com.connor.devqueuemanager.data.QueueUiState
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+
+class QueueViewModel(app: Application) : AndroidViewModel(app), QueueActions {
+    private val repo = QueueApp.get(app).repo
+
+    val ui: StateFlow<QueueUiState> = repo.ui
+    val errors: SharedFlow<String> = repo.errors
+
+    override fun refresh() = repo.refresh()
+    override fun setTarget(target: Int) = repo.setTarget(target)
+    override fun setEnabled(enabled: Boolean) = repo.setEnabled(enabled)
+    override fun pause(id: String) = repo.pause(id)
+    override fun resume(id: String) = repo.resume(id)
+    override fun cancel(id: String) = repo.cancel(id)
+    override fun review(id: String) = repo.review(id)
+    override fun unreview(id: String) = repo.unreview(id)
+    override fun move(id: String, direction: String) = repo.move(id, direction)
+    override fun reorder(order: List<String>) = repo.reorder(order)
+}

@@ -1,0 +1,130 @@
+package com.connor.devqueuemanager
+
+import com.connor.devqueuemanager.data.QueueState
+import com.connor.devqueuemanager.data.parseTarget
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Parses the GET api/state shape (the web app's the server's clean() fields)
+ *  and validates the target input rules. Robolectric provides the real
+ *  org.json implementation (the JVM android.jar stubs throw). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class QueueStateTest {
+
+    private val sample = """
+    {
+      "target": 3,
+      "enabled": true,
+      "queued": [
+        {"id": "s1", "title": "First task", "env": "host-c", "state": "queued",
+         "paused": true, "position": 10, "branch": "t3/feat-a",
+         "scopes": ["app"], "external": false,
+         "display_section": "queued", "display_label": "",
+         "finished_at": null, "reviewed_at": null},
+        {"id": "s2", "title": "External probe", "env": "", "state": "queued",
+         "paused": false, "position": 20, "branch": "", "scopes": [],
+         "external": true, "display_section": "queued",
+         "display_label": "", "finished_at": null, "reviewed_at": null}
+      ],
+      "running": [
+        {"id": "s3", "title": "Working", "env": "host-c", "state": "running",
+         "paused": false, "position": 0, "branch": "t3/feat-b", "scopes": [],
+         "external": false, "display_section": "running",
+         "display_label": "waiting for token reset",
+         "finished_at": null, "reviewed_at": null}
+      ],
+      "finished": [
+        {"id": "s4", "title": "Done", "env": "host-c", "state": "closed",
+         "paused": false, "position": 0, "branch": "t3/feat-c", "scopes": [],
+         "external": false, "display_section": "finished", "display_label": "",
+         "finished_at": "2026-11-24T10:00:00Z", "reviewed_at": null}
+      ],
+      "reviewed": [
+        {"id": "s5", "title": "Checked", "env": "host-c", "state": "closed",
+         "paused": false, "position": 0, "branch": "", "scopes": [],
+         "external": false, "display_section": "finished", "display_label": "",
+         "finished_at": "2026-11-23T09:00:00Z",
+         "reviewed_at": "2026-11-24T11:00:00Z"}
+      ],
+      "token_reset": "Tokens reset at Tue Nov 24, 9:00 AM CST"
+    }
+    """.trimIndent()
+
+    @Test
+    fun parseFullState() {
+        val s = QueueState.parse(sample)
+        assertEquals(3, s.target)
+        assertTrue(s.enabled)
+        assertEquals("Tokens reset at Tue Nov 24, 9:00 AM CST", s.tokenReset)
+        assertEquals(2, s.queued.size)
+        assertEquals(1, s.running.size)
+        assertEquals(1, s.finished.size)
+        assertEquals(1, s.reviewed.size)
+    }
+
+    @Test
+    fun sessionFieldsSurvive() {
+        val s = QueueState.parse(sample)
+        val first = s.queued[0]
+        assertEquals("s1", first.id)
+        assertEquals("First task", first.title)
+        assertEquals("host-c", first.env)
+        assertEquals("queued", first.state)
+        assertTrue(first.paused)
+        assertEquals("t3/feat-a", first.branch)
+        assertEquals(listOf("app"), first.scopes)
+        assertTrue(!first.external)
+        assertEquals("queued", first.displaySection)
+        assertEquals("", first.displayLabel)
+        assertNull(first.finishedAt)
+        assertNull(first.reviewedAt)
+
+        val running = s.running[0]
+        assertEquals("waiting for token reset", running.displayLabel)
+        assertEquals("running", running.displaySection)
+
+        val fin = s.finished[0]
+        assertEquals("2026-11-24T10:00:00Z", fin.finishedAt)
+        assertNull(fin.reviewedAt)
+
+        val rev = s.reviewed[0]
+        assertEquals("2026-11-24T11:00:00Z", rev.reviewedAt)
+    }
+
+    @Test
+    fun nullTokenResetParses() {
+        val s = QueueState.parse(sample.replace(
+            "\"token_reset\": \"Tokens reset at Tue Nov 24, 9:00 AM CST\"",
+            "\"token_reset\": null"))
+        assertNull(s.tokenReset)
+    }
+
+    @Test
+    fun missingOptionalFieldsTolerated() {
+        val s = QueueState.parse("""{"target":0,"enabled":false,
+            "queued":[],"running":[],"finished":[],"reviewed":[],
+            "token_reset":null}""")
+        assertEquals(0, s.target)
+        assertTrue(!s.enabled)
+        assertTrue(s.queued.isEmpty() && s.running.isEmpty() &&
+            s.finished.isEmpty() && s.reviewed.isEmpty())
+    }
+
+    @Test
+    fun targetRange() {
+        assertEquals(0, parseTarget("0"))
+        assertEquals(10, parseTarget("10"))
+        assertEquals(7, parseTarget(" 7 "))
+        assertNull(parseTarget("11"))
+        assertNull(parseTarget("-1"))
+        assertNull(parseTarget(""))
+        assertNull(parseTarget("abc"))
+        assertNull(parseTarget("3.5"))
+    }
+}

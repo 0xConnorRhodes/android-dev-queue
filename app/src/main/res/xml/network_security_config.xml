@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Prod traffic is https-only. The e2e build points at the scenario's
+         local test backend on the emulator host-loopback alias, which is
+         plain http; cleartext stays pinned to that one IP so nothing else
+         ever goes out unencrypted. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

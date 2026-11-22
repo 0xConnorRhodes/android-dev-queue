@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# dev_queue_manager smoke: full render parity with the web page + posture
+# checks. Runs against the LOCAL API double (env.sh/backend.py, in-memory,
+# never the production queue), seeded with a rich queue:
+#   3 queued (one paused + external + scopes), 1 running waiting for the
+#   token reset, 1 finished, 1 reviewed, token banner, target 3, enabled.
+# Asserts every section, badges, the completed line, the reviewed collapse,
+# and (second leg) the empty states + disabled daemon on a bare state.
+# Postures: screenshots + status-bar legibility in folded AND unfolded
+# states, with fold/unfold cycles, on fold AVDs (guarded).
+. "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+
+PKG="${E2E_PKG:?}"
+RUN_ID=$(date +%s)
+
+dq_start_backend
+
+reset_size() {
+    adb_e shell wm size reset >/dev/null 2>&1 || true
+    adb_e shell wm density reset >/dev/null 2>&1 || true
+}
+adb_e shell am force-stop "$PKG"
+reset_size
+
+# --- seed a rich queue and cold-launch --------------------------------------
+SEED=$(python3 - "$RUN_ID" <<'PY'
+import json, sys
+run = sys.argv[1]
+def s(id, **kw):
+    base = dict(id=id, title="", env="host-c", state="queued", paused=False,
+                position=0, branch="", scopes=[], external=False,
+                display_section="queued", display_label="",
+                finished_at=None, reviewed_at=None)
+    base.update(kw)
+    return base
+print(json.dumps({
+    "target": 3, "enabled": True,
+    "token_reset": "Tokens reset at Tue Nov 24, 9:00 AM CST",
+    "sessions": [
+        s(f"q1-{run}", title=f"E2E Queue One {run}", position=10,
+          branch="t3/queue-one", scopes=["app"]),
+        s(f"q2-{run}", title=f"E2E Queue Two {run}", position=20),
+        s(f"q3-{run}", title=f"E2E Paused Probe {run}", position=30,
+          paused=True, external=True, branch="t3/paused",
+          scopes=["web"]),
+        s(f"r1-{run}", title=f"E2E Running Probe {run}", state="running",
+          display_section="running", display_label="waiting for token reset"),
+        s(f"f1-{run}", title=f"E2E Finished Probe {run}", state="closed",
+          display_section="finished", finished_at="2026-11-24T10:00:00Z"),
+        s(f"v1-{run}", title=f"E2E Reviewed Probe {run}", state="closed",
+          display_section="finished", finished_at="2026-11-23T09:00:00Z",
+          reviewed_at="2026-11-24T11:00:00Z"),
+    ],
+}))
+PY
+)
+DQ_SEED "$SEED"
+
+DQ_LAUNCH
+e2e_wait_text "E2E Queue One $RUN_ID" 15
+
+e2e_assert_text "Target active sessions:"
+e2e_assert_text "Daemon:"
+e2e_assert_text "enabled"
+e2e_assert_text "Tokens reset at Tue Nov 24, 9:00 AM CST"
+e2e_assert_text "E2E Queue One $RUN_ID"
+e2e_assert_text "E2E Queue Two $RUN_ID"
+if e2e_text_on_screen "Queue is empty."; then
+    echo "e2e: queued empty state shown on a full queue" >&2
+    exit 1
+fi
+
+# Lower sections are below the fold: scroll_to doubles as the assert (it
+# polls the dump until the node has on-screen bounds).
+e2e_scroll_to_text "E2E Paused Probe $RUN_ID" 12
+e2e_assert_text "external"
+e2e_assert_text "paused"
+e2e_scroll_to_text "E2E Running Probe $RUN_ID" 12
+e2e_assert_text "waiting for token reset"
+e2e_scroll_to_text "E2E Finished Probe $RUN_ID" 12
+e2e_scroll_to_text "completed 2026-11-24T10:00:00Z" 12
+e2e_scroll_to_text "Mark reviewed" 12
+if e2e_text_on_screen "Unreview"; then
+    echo "e2e: Unreview visible while reviewed section collapsed" >&2
+    exit 1
+fi
+e2e_scroll_to_text "Reviewed (1)" 12
+e2e_screenshot 01-full-queue
+e2e_assert_status_bar_legible "$E2E_OUT/01-full-queue.png" full-queue
+
+# --- expand reviewed, assert + unreview button -------------------------------
+e2e_tap_text "Reviewed (1)"
+e2e_scroll_to_text "E2E Reviewed Probe $RUN_ID" 15
+e2e_scroll_to_text "Unreview" 12
+e2e_scroll_to_text "E2E Reviewed Probe $RUN_ID" 8
+e2e_screenshot 02-reviewed-expanded
+e2e_assert_status_bar_legible "$E2E_OUT/02-reviewed-expanded.png" reviewed
+
+# --- posture legs on fold AVDs ------------------------------------------------
+STATE=$(adb_e shell cmd device_state print-state 2>/dev/null | tr -dc '0-9')
+if [ -n "$STATE" ]; then
+    e2e_tap_text "Reviewed (1)"   # collapse again for the top screenshot
+    sleep 1
+    for cycle in 1 2 3 4; do
+        if [ $((cycle % 2)) -eq 1 ]; then adb_e emu fold; else adb_e emu unfold; fi
+        sleep 5
+        e2e_scroll_up_to_text "Dev session queue" 6
+        e2e_wait_text "E2E Queue One $RUN_ID" 15
+        e2e_assert_below_status_bar "Dev session queue"
+        e2e_screenshot_matching_display "0${cycle}-posture-cycle$cycle"
+        e2e_assert_status_bar_legible "$E2E_OUT/0${cycle}-posture-cycle$cycle.png" "cycle$cycle"
+    done
+    adb_e emu unfold; sleep 4
+    reset_size
+fi
+
+# --- leg 2: bare state -> empty states + disabled daemon -----------------------
+adb_e shell am force-stop "$PKG"
+SEED_EMPTY=$(python3 - <<'PY'
+import json
+print(json.dumps({"target": 2, "enabled": False, "token_reset": None,
+                  "sessions": []}))
+PY
+)
+DQ_SEED "$SEED_EMPTY"
+DQ_LAUNCH
+e2e_wait_text "Queue is empty." 15
+e2e_assert_text "Nothing running."
+e2e_assert_text "Nothing finished."
+e2e_assert_text "disabled"
+if e2e_text_on_screen "Reviewed ("; then
+    echo "e2e: reviewed section rendered while empty (web hides it)" >&2
+    exit 1
+fi
+e2e_screenshot 03-empty-state
+e2e_assert_status_bar_legible "$E2E_OUT/03-empty-state.png" empty
+
+echo "e2e: PASS, smoke (sections, badges, reviewed collapse, empty states, postures)"

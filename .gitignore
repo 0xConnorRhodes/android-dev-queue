@@ -1,0 +1,29 @@
+# Build outputs
+build/
+app/build/
+.gradle/
+captures/
+
+# Local config
+local.properties
+
+# Version (bumped per release by the release script; gitignored so
+# release bumps don't dirty the tree)
+version.properties
+
+# IDE
+.idea/
+*.iml
+*.iws
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Keystore (don't ship signing keys)
+*.jks
+*.keystore
+
+# Kotlin/Native & compiler local outputs
+.kotlin/
