@@ -2,9 +2,9 @@
 # dev_queue_manager GLM quota display, against the LOCAL quota double (the
 # real api.z.ai endpoint is never called from e2e):
 #
-#   leg 1: seeded 35% used -> "GLM tokens: 65% remaining" in the pinned header.
-#   leg 2: seeded 100% used with nextResetTime -> "0% remaining" plus the
-#          reset time rendered in America/Chicago, server format.
+#   leg 1: seeded 35% used -> "GLM tokens: 35% used" in the pinned header.
+#   leg 2: seeded 100% used with nextResetTime -> "100% used" plus the reset
+#          time rendered in America/Chicago, server format.
 #   leg 3: missing 5-hour row (weekly only) -> raw error in the token area,
 #          cached figure kept on screen, queue sections untouched.
 #
@@ -64,7 +64,7 @@ dq_quota_seed 35 ',"nextResetTime":1795378440000'
 DQ_LAUNCH
 e2e_wait_text "E2E Quota Queue $RUN_ID" 15
 # Pinned header, visible without scrolling.
-e2e_assert_text "GLM tokens: 65% remaining"
+e2e_assert_text "GLM tokens: 35% used"
 e2e_screenshot 20-quota-light
 e2e_assert_status_bar_legible "$E2E_OUT/20-quota-light.png" quota-light
 
@@ -75,7 +75,7 @@ adb_e shell input keyevent KEYCODE_HOME; sleep 2
 e2e_launch "$PKG"; sleep 3
 PID2=$(adb_e shell pidof "$PKG" | tr -d '[:space:]')
 [ -n "$PID2" ] && [ "$PID1" = "$PID2" ] || { echo "e2e: warm relaunch check failed ($PID1 -> $PID2)" >&2; exit 1; }
-e2e_wait_text "GLM tokens: 0% remaining" 20
+e2e_wait_text "GLM tokens: 100% used" 20
 e2e_wait_text "Tokens reset at Mon Dec 1, 2:14 PM CST" 20
 e2e_screenshot 21-quota-zero
 e2e_assert_status_bar_legible "$E2E_OUT/21-quota-zero.png" quota-zero
@@ -93,7 +93,7 @@ DQ_SEED_QUOTA "$WEEKLY_ONLY"
 adb_e shell input keyevent KEYCODE_HOME; sleep 2
 e2e_launch "$PKG"; sleep 3
 e2e_wait_text "no 5-hour TOKENS_LIMIT row in quota response (unit 3, number 5)" 20
-e2e_assert_text "GLM tokens: 0% remaining"          # cached figure kept
+e2e_assert_text "GLM tokens: 100% used"             # cached figure kept
 e2e_assert_text "Running"                            # queue untouched
 e2e_assert_text "E2E Quota Running $RUN_ID"
 e2e_screenshot 22-quota-error
@@ -102,7 +102,7 @@ e2e_assert_status_bar_legible "$E2E_OUT/22-quota-error.png" quota-error
 # --- leg 4: dark theme renders the same, status bar follows -------------------
 DQ_THEME dark
 sleep 2
-e2e_assert_text "GLM tokens: 0% remaining"
+e2e_assert_text "GLM tokens: 100% used"
 e2e_assert_text "no 5-hour TOKENS_LIMIT row in quota response (unit 3, number 5)"
 e2e_screenshot 23-quota-dark
 e2e_assert_status_bar_legible "$E2E_OUT/23-quota-dark.png" quota-dark

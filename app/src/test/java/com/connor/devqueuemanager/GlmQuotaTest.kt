@@ -36,9 +36,9 @@ class GlmQuotaTest {
     """.trimIndent().replace("\n", " ")
 
     @Test
-    fun parsesFiveHourRowRemaining() {
+    fun parsesFiveHourRowUsedAsIs() {
         val q = GlmQuotaParser.parse(response(tokens35))
-        assertEquals(65, q.remainingPercent)
+        assertEquals(35, q.usedPercent) // percentage_used, never inverted
         assertEquals(1795464840000L, q.nextResetEpochMs)
     }
 
@@ -70,19 +70,19 @@ class GlmQuotaTest {
              "nextResetTime":1795464840000}
         """.trimIndent().replace("\n", " ")
         val q = GlmQuotaParser.parse(response(credit, weekly))
-        assertEquals(28, q.remainingPercent) // 100 - 72.4, rounded
+        assertEquals(72, q.usedPercent) // 72.4 rounded, as-is
     }
 
     @Test
     fun fullyUsedWindowKeepsResetTime() {
-        // percentage 100.0 -> 0% remaining; the reset epoch survives parsing.
+        // percentage 100.0 -> 100% used; the reset epoch survives parsing.
         val full = """
             {"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":100.0,
              "usage":100,"currentValue":100,"remaining":0,
              "nextResetTime":1795464840000}
         """.trimIndent().replace("\n", " ")
         val q = GlmQuotaParser.parse(response(full))
-        assertEquals(0, q.remainingPercent)
+        assertEquals(100, q.usedPercent)
         assertEquals(1795464840000L, q.nextResetEpochMs)
     }
 

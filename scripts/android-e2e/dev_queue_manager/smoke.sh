@@ -16,6 +16,21 @@
 PKG="${E2E_PKG:?}"
 RUN_ID=$(date +%s)
 
+# dq_quota_seed PCT EXTRA, seed the token gauge double (queue untouched).
+dq_quota_seed() {
+    local seed
+    local extra="${2:-}"
+    seed=$(python3 - "$1" "$extra" <<'PY'
+import json, sys
+pct, extra = sys.argv[1], sys.argv[2]
+row = f'{{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":{pct},' \
+      f'"usage":{pct},"currentValue":{pct},"remaining":{100 - int(float(pct))}{extra}}}'
+print(json.dumps({"data": {"level": "max", "limits": [json.loads(row)]}}))
+PY
+)
+    DQ_SEED_QUOTA "$seed"
+}
+
 dq_start_backend
 
 reset_size() {
@@ -58,6 +73,9 @@ print(json.dumps({
 PY
 )
 DQ_SEED "$SEED"
+# Seed the token gauge too: in-suite, the app's quota cache may hold a
+# figure from an earlier scenario, so smoke pins its own for determinism.
+dq_quota_seed 40 ',"nextResetTime":1795378440000'
 
 DQ_LAUNCH
 e2e_wait_text "E2E Queue One $RUN_ID" 15
@@ -78,8 +96,8 @@ fi
 e2e_scroll_to_text "E2E Paused Probe $RUN_ID" 12
 e2e_scroll_to_text "external" 12
 e2e_assert_text "paused"
-e2e_scroll_to_text "E2E Running Probe $RUN_ID" 12
-e2e_assert_text "waiting for token reset"
+e2e_scroll_to_text "waiting for token reset" 12
+e2e_assert_text "E2E Running Probe $RUN_ID"
 e2e_scroll_to_text "E2E Finished Probe $RUN_ID" 12
 e2e_scroll_to_text "completed 2026-11-24T10:00:00Z" 12
 e2e_scroll_to_text "Mark reviewed" 12
@@ -100,8 +118,12 @@ e2e_screenshot 02-reviewed-expanded
 e2e_assert_status_bar_legible "$E2E_OUT/02-reviewed-expanded.png" reviewed
 
 # --- posture legs on fold AVDs ------------------------------------------------
+# Fold cycles need a REAL foldable (two displays): on the flat phone AVD
+# `emu fold` is a visual no-op and the cycle legs only add flake. Posture
+# coverage runs for real in the --device-class fold suite.
+FOLD_DISPLAYS=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -c "^Display ")
 STATE=$(adb_e shell cmd device_state print-state 2>/dev/null | tr -dc '0-9')
-if [ -n "$STATE" ]; then
+if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
     e2e_tap_text "Reviewed (1)"   # collapse again for the top screenshot
     sleep 1
     for cycle in 1 2 3 4; do
@@ -123,14 +145,14 @@ adb_e shell am force-stop "$PKG"
 DQ_LAUNCH
 e2e_wait_text "E2E Queue One $RUN_ID" 15
 # Pinned header renders in dark; no quota seeded -> em-dash figure.
-e2e_assert_text "GLM tokens: -"
+e2e_assert_text "GLM tokens: 40% used"
 e2e_assert_text "Tokens reset at Tue Nov 24, 9:00 AM CST"
 e2e_screenshot 05-dark-full-queue
 e2e_assert_status_bar_legible "$E2E_OUT/05-dark-full-queue.png" dark
 STATE=$(adb_e shell cmd device_state print-state 2>/dev/null | tr -dc '0-9')
-if [ -n "$STATE" ]; then
-    adb_e emu fold; sleep 4
-    e2e_scroll_up_to_text "Dev session queue" 6
+if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
+    adb_e emu fold; sleep 5
+    e2e_scroll_up_to_text "Dev session queue" 10
     e2e_wait_text "E2E Queue One $RUN_ID" 15
     e2e_screenshot_matching_display 06-dark-folded
     e2e_assert_status_bar_legible "$E2E_OUT/06-dark-folded.png" dark-folded

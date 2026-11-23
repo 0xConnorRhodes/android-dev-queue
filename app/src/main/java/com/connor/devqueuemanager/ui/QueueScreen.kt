@@ -152,10 +152,11 @@ fun QueueScreen(
     }
 }
 
-/** GLM coding-plan tokens for the 5-hour window: "GLM tokens: N% remaining",
- *  with the reset time (America/Chicago, the web app's format) when the
- *  window is 100% used. Quota failures show raw here only and never touch
- *  the queue sections; the last cached figure stays on screen. */
+/** GLM coding-plan tokens for the 5-hour window: "GLM tokens: N% used"
+ *  (the API's percentage_used, as-is), with the reset time (America/Chicago,
+ *  the web app's format) when the window is fully used. Quota failures show
+ *  raw here only and never touch the queue sections; the last cached figure
+ *  stays on screen. */
 @Composable
 private fun GlmTokenArea(quota: QuotaUiState) {
     Card(
@@ -165,9 +166,9 @@ private fun GlmTokenArea(quota: QuotaUiState) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            if (quota.remaining != null) {
+            if (quota.used != null) {
                 Text(
-                    "GLM tokens: ${quota.remaining}% remaining",
+                    "GLM tokens: ${quota.used}% used",
                     fontWeight = FontWeight.SemiBold,
                 )
             } else {
@@ -177,7 +178,7 @@ private fun GlmTokenArea(quota: QuotaUiState) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (quota.remaining == 0 && quota.resetText != null) {
+            if (quota.used != null && quota.used >= 100 && quota.resetText != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(quota.resetText, fontSize = 13.sp)
             }

@@ -6,10 +6,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** the user's remaining GLM tokens for the 5-hour coding-plan window. */
+/** the user's GLM token usage for the 5-hour coding-plan window. */
 data class GlmQuota(
-    /** Percent REMAINING (100 - percentage_used), rounded. */
-    val remainingPercent: Int,
+    /** Percent USED, straight from the API row's percentage, rounded for
+     *  display only (never inverted). */
+    val usedPercent: Int,
     /** Epoch ms of the window reset, when the API provides it. */
     val nextResetEpochMs: Long?,
 )
@@ -38,18 +39,18 @@ object GlmQuotaParser {
             val isWindow = (type == "TOKENS_LIMIT" || type == "CREDIT_LIMIT") &&
                 row.optInt("unit", -1) == 3 && row.optInt("number", -1) == 5
             if (!isWindow) continue
-            val used = row.optDouble("percentage", Double.NaN)
-            if (used.isNaN()) {
+            val usedRaw = row.optDouble("percentage", Double.NaN)
+            if (usedRaw.isNaN()) {
                 throw GlmQuotaException("quota row has no percentage")
             }
-            val remaining = (100.0 - used).let { Math.round(it).toInt() }
+            val used = Math.round(usedRaw).toInt()
             val reset = when (val t = row.opt("nextResetTime")) {
                 is Long -> t
                 is Int -> t.toLong()
                 is Number -> t.toLong()
                 else -> null
             }
-            return GlmQuota(remainingPercent = remaining, nextResetEpochMs = reset)
+            return GlmQuota(usedPercent = used, nextResetEpochMs = reset)
         }
         throw GlmQuotaException(
             "no 5-hour TOKENS_LIMIT row in quota response (unit 3, number 5)")

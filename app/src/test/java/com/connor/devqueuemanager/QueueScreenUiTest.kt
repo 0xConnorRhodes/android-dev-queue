@@ -164,18 +164,18 @@ class QueueScreenUiTest {
     fun quotaFigureRenders() {
         setContent(
             QueueUiState.Ready(state()),
-            QuotaUiState(remaining = 35),
+            QuotaUiState(used = 35),
         )
-        assertTrue(exists("GLM tokens: 35% remaining"))
+        assertTrue(exists("GLM tokens: 35% used"))
     }
 
     @Test
-    fun quotaResetRendersAtZeroRemaining() {
+    fun quotaResetRendersAtFullyUsed() {
         setContent(
             QueueUiState.Ready(state()),
-            QuotaUiState(remaining = 0, resetText = "Tokens reset at Mon Dec 1, 2:14 PM CST"),
+            QuotaUiState(used = 100, resetText = "Tokens reset at Mon Dec 1, 2:14 PM CST"),
         )
-        assertTrue(exists("GLM tokens: 0% remaining"))
+        assertTrue(exists("GLM tokens: 100% used"))
         assertTrue(exists("Tokens reset at Mon Dec 1, 2:14 PM CST"))
     }
 
@@ -263,11 +263,11 @@ class QueueScreenUiTest {
     fun quotaErrorShowsRawWithoutBlankingQueue() {
         setContent(
             QueueUiState.Ready(state(queued = listOf(session("q1", "Alpha task")))),
-            QuotaUiState(remaining = 12, error = "HTTP 502: bad gateway"),
+            QuotaUiState(used = 12, error = "HTTP 502: bad gateway"),
         )
         // Cached figure stays on screen, raw error shown in the token area,
         // and the queue sections still render below.
-        assertTrue(exists("GLM tokens: 12% remaining"))
+        assertTrue(exists("GLM tokens: 12% used"))
         assertTrue(exists("HTTP 502: bad gateway"))
         assertTrue(exists("Queued"))
         assertTrue(exists("Alpha task"))

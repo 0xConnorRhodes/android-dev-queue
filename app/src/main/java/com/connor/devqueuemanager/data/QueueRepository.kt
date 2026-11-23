@@ -33,8 +33,8 @@ sealed interface QueueUiState {
  *  the window is fully used, and a raw error that is shown in the token
  *  area ONLY (a quota failure never blanks or blocks the queue UI). */
 data class QuotaUiState(
-    val remaining: Int? = null,    // percent remaining; null = no figure yet
-    val resetText: String? = null, // only when remaining == 0
+    val used: Int? = null,         // percent USED; null = no figure yet
+    val resetText: String? = null, // only when used >= 100
     val error: String? = null,     // raw error text
 )
 
@@ -84,13 +84,15 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
 
     private fun cachedQuotaState(): QuotaUiState {
         val q = GlmQuotaParser.parse(quotaCacheFile.readText())
-        return QuotaUiState(
-            remaining = q.remainingPercent,
-            resetText = q.nextResetEpochMs
-                ?.takeIf { q.remainingPercent <= 0 }
-                ?.let(GlmQuotaParser::formatReset),
-        )
+        return quotaUi(q)
     }
+
+    private fun quotaUi(q: GlmQuota): QuotaUiState = QuotaUiState(
+        used = q.usedPercent,
+        resetText = q.nextResetEpochMs
+            ?.takeIf { q.usedPercent >= 100 }
+            ?.let(GlmQuotaParser::formatReset),
+    )
 
     /** GET api/state + the GLM quota, the two fetches run independently
      *  so a quota failure can never block or blank the queue UI. */
@@ -129,12 +131,7 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
                     val raw = quotaApi.getQuota()
                     val q = GlmQuotaParser.parse(raw)
                     persistQuota(raw)
-                    _quota.value = QuotaUiState(
-                        remaining = q.remainingPercent,
-                        resetText = q.nextResetEpochMs
-                            ?.takeIf { q.remainingPercent <= 0 }
-                            ?.let(GlmQuotaParser::formatReset),
-                    )
+                    _quota.value = quotaUi(q)
                 } catch (e: Exception) {
                     _quota.value = cached.copy(error = e.message ?: e.toString())
                 }

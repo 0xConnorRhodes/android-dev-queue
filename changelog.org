@@ -1,0 +1,36 @@
+* GLM token gauge shows percentage USED, not remaining
+<2026-11-23 Sun>
+
+- The pinned token area now renders the API's percentage_used directly:
+  "GLM tokens: N% used", the row's percentage as-is, never inverted
+  anywhere in the display path. The fully-used case is unchanged in
+  behavior: at 100% used the reset time still renders underneath in
+  America/Chicago, the server-side formatter's format. Quota cache,
+  sparse fetch triggers (launch/foregrounding/manual Refresh), and raw
+  error isolation are unchanged.
+
+* Dark mode + GLM coding-plan token gauge (v2)
+<2026-11-22 Sun>
+
+- System dark/light theme (no in-app toggle): DarkColors scheme, dark
+  equivalents for the token-reset banner, status/nav bar icon appearance
+  switched with the theme via SideEffect (never auto() alone); survives
+  fold/unfold recreation and theme flips in both themes. E2E covers
+  light + dark on phone and fold AVDs.
+- Pinned header adds a GLM token gauge for the 5-hour coding-plan window
+  (Z.ai quota monitor, raw Authorization key user-entered in settings
+  user-entered key, redirects disabled): fetched once per queue refresh
+  trigger (launch/foregrounding/manual Refresh, no timer), cached like
+  the queue state, failures shown raw in the token area only with the
+  queue UI untouched. Reset time renders at full usage.
+
+* First release: Dev Session Queue Manager (v1)
+<2026-11-22 Sun>
+
+- Native Android client of the dev session queue web app
+  (queue.example.com): full web parity
+  (reorder/pause/resume/cancel/review/unreview, target + daemon toggle,
+  token-reset banner), cache-first launch, refresh on every
+  foregrounding, drag-to-reorder, raw API errors. Never touches the database
+  and never launches or stops sessions, the daemon stays the only
+  actor. The reverse proxy exempts the app's API routes from the SSO layer on the public vhost (x-api-key is the gate). E2E runs against a local API double.

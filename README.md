@@ -11,9 +11,10 @@ the only actor that launches or stops anything.
 ## What it shows
 
 - GLM token status, pinned at the top with the controls so it is visible
-  without scrolling: "GLM tokens: N% remaining" for the 5-hour coding-plan
+  without scrolling: "GLM tokens: N% used" (the API's percentage_used,
+  never inverted) for the 5-hour coding-plan
   window (from Z.ai's undocumented quota monitor, fetched once per refresh
-  trigger, never a timer). At 0% remaining it also shows the reset time in
+  trigger, never a timer). At 100% used it also shows the reset time in
   America/Chicago, the web app's format. Quota failures show raw in the
   token area only, keep the last cached figure, and never blank the queue.
   The key is user-entered in the app's settings, sent RAW in the Authorization header
