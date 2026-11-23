@@ -16,11 +16,14 @@ class QueueApp : Application() {
         // every warm foregrounding (launcher icon, Recents, back from
         // another app). The screen meanwhile renders the cached state
         // immediately (repository initial state), so the queue is visible
-        // before the fetch answers. No polling timer, foreground, manual,
-        // and post-action reloads are the only refresh triggers.
+        // before the fetch answers. No polling timer, foreground and
+        // manual refreshes are the only fetch triggers; the GLM quota is
+        // fetched on exactly the same triggers, once each (sparse by
+        // design: the endpoint is undocumented).
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                repo.refresh()
+                // Queue state + GLM quota, one fetch each per trigger.
+                repo.refreshAll()
             }
         })
     }

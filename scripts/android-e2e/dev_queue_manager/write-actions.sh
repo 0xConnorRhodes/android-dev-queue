@@ -13,6 +13,9 @@ dq_start_backend
 adb_e shell am force-stop "$PKG"
 adb_e shell wm size reset >/dev/null 2>&1 || true
 adb_e shell wm density reset >/dev/null 2>&1 || true
+# Whole scenario runs in system dark (dark coverage for the interactive
+# flows; smoke covers light + its own dark leg). Restored at the end.
+DQ_THEME dark
 
 SEED=$(python3 - "$RUN_ID" <<'PY'
 import json, sys
@@ -187,4 +190,5 @@ REV=$(DQ_SESSION "f1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys
 # (typed-target e2e is deliberately skipped; parseTarget is unit-tested and
 #  the Set button hits the same repo path as the toggle above.)
 
+DQ_THEME light
 echo "e2e: PASS, pause/move/drag/cancel/toggle/review/unreview all land"

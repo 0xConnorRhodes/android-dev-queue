@@ -29,21 +29,40 @@ sealed interface QueueUiState {
     data class Failed(val message: String) : QueueUiState
 }
 
+/** GLM token display state: cached/fresh figure, optional reset time when
+ *  the window is fully used, and a raw error that is shown in the token
+ *  area ONLY (a quota failure never blanks or blocks the queue UI). */
+data class QuotaUiState(
+    val remaining: Int? = null,    // percent remaining; null = no figure yet
+    val resetText: String? = null, // only when remaining == 0
+    val error: String? = null,     // raw error text
+)
+
 /** Owns the queue state: cache-first rendering, refresh on foreground /
  *  manual / after every action, and the write actions themselves.
  *
  *  The web page reloads state after every action (even a failed one);
  *  this does the same. The last successful GET api/state response is
  *  persisted to a private file so the next launch renders the full UI
- *  from cache before the network answers. */
+ *  from cache before the network answers.
+ *
+ *  The GLM quota rides the same triggers as the queue state (cold launch
+ *  + foregrounding + manual Refresh), one call per trigger, never a
+ *  timer, and its cache/failure handling is independent of the queue's. */
 class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refreshMutex = Mutex()
+    private val quotaMutex = Mutex()
     private val cacheDir = File(context.filesDir, "cache")
     private val cacheFile = File(cacheDir, "state.json")
+    private val quotaCacheFile = File(cacheDir, "quota.json")
+    private val quotaApi = QuotaApi()
 
     private val _ui = MutableStateFlow<QueueUiState>(initialState())
     val ui: StateFlow<QueueUiState> = _ui.asStateFlow()
+
+    private val _quota = MutableStateFlow(initialQuota())
+    val quota: StateFlow<QuotaUiState> = _quota.asStateFlow()
 
     /** Raw error messages (API codes + server text, network exceptions) -
      *  the snackbar text. Not sanitized anywhere. */
@@ -54,6 +73,30 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
         QueueUiState.Ready(QueueState.parse(cacheFile.readText()))
     } catch (_: Exception) {
         QueueUiState.Loading
+    }
+
+    /** Cached quota figure survives launches exactly like the queue cache. */
+    private fun initialQuota(): QuotaUiState = try {
+        cachedQuotaState()
+    } catch (_: Exception) {
+        QuotaUiState()
+    }
+
+    private fun cachedQuotaState(): QuotaUiState {
+        val q = GlmQuotaParser.parse(quotaCacheFile.readText())
+        return QuotaUiState(
+            remaining = q.remainingPercent,
+            resetText = q.nextResetEpochMs
+                ?.takeIf { q.remainingPercent <= 0 }
+                ?.let(GlmQuotaParser::formatReset),
+        )
+    }
+
+    /** GET api/state + the GLM quota, the two fetches run independently
+     *  so a quota failure can never block or blank the queue UI. */
+    fun refreshAll() {
+        refresh()
+        fetchQuota()
     }
 
     /** GET api/state, persist + publish on success; on failure publish the
@@ -73,6 +116,39 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
                     }
                 }
             }
+        }
+    }
+
+    /** One GET of the quota endpoint per trigger. On failure: raw error in
+     *  the token area, last cached figure kept, queue untouched. */
+    fun fetchQuota() {
+        scope.launch {
+            quotaMutex.withLock {
+                val cached = _quota.value
+                try {
+                    val raw = quotaApi.getQuota()
+                    val q = GlmQuotaParser.parse(raw)
+                    persistQuota(raw)
+                    _quota.value = QuotaUiState(
+                        remaining = q.remainingPercent,
+                        resetText = q.nextResetEpochMs
+                            ?.takeIf { q.remainingPercent <= 0 }
+                            ?.let(GlmQuotaParser::formatReset),
+                    )
+                } catch (e: Exception) {
+                    _quota.value = cached.copy(error = e.message ?: e.toString())
+                }
+            }
+        }
+    }
+
+    private fun persistQuota(raw: String) {
+        cacheDir.mkdirs()
+        val tmp = File(cacheDir, "quota.json.tmp")
+        tmp.writeText(raw)
+        if (!tmp.renameTo(quotaCacheFile)) {
+            quotaCacheFile.writeText(raw)
+            tmp.delete()
         }
     }
 

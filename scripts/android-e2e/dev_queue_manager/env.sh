@@ -82,6 +82,35 @@ for s in data['sessions']:
 " "$1"
 }
 
+# DQ_SEED_QUOTA '<full quota-monitor response json>', seeds the Z.ai
+# quota double (queue state untouched). The zai key comes from the build-time secret store, the
+# same value the app bakes in, so a passing scenario proves the app sends
+# the correct key RAW (the double rejects Bearer-prefixed headers).
+DQ_SEED_QUOTA() {
+    local zkey payload
+    zkey="e2e-quota-key"
+    payload=$(python3 - "$zkey" "$1" <<'PY'
+import json, sys
+print(json.dumps({"zai_key": sys.argv[1], "quota": json.loads(sys.argv[2])}))
+PY
+)
+    local code
+    code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+        "$DQ_BASE/__seed" -H 'Content-Type: application/json' -d "$payload")
+    [ "$code" = "200" ] || { echo "e2e: quota seed failed ($code)" >&2; return 1; }
+}
+
+# DQ_THEME dark|light, AVD system theme. Pooled AVDs boot pristine, so
+# night mode must be set by the scenario on every run (it does NOT persist).
+DQ_THEME() { # dark|light -> cmd uimode night yes|no
+    case "$1" in
+        dark)  adb_e shell cmd uimode night yes >/dev/null ;;
+        light) adb_e shell cmd uimode night no  >/dev/null ;;
+        *) echo "e2e: DQ_THEME takes dark|light, got '$1'" >&2; return 1 ;;
+    esac
+    sleep 2
+}
+
 # DQ_LAUNCH, cold launch with one retry: a transient host-network failure
 # leaves the app on its Failed screen; tap the Retry button it offers.
 DQ_LAUNCH() {

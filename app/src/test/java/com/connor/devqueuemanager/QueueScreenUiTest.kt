@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.QueueUiState
 import com.connor.devqueuemanager.data.Session
@@ -60,6 +61,7 @@ class QueueScreenUiTest {
 
     private class RecordingActions : QueueActions {
         val calls = mutableListOf<String>()
+        override fun refreshAll() { calls.add("refreshAll") }
         override fun refresh() { calls.add("refresh") }
         override fun setTarget(target: Int) { calls.add("target:$target") }
         override fun setEnabled(enabled: Boolean) { calls.add("enabled:$enabled") }
@@ -94,11 +96,14 @@ class QueueScreenUiTest {
         return rule.onNodeWithText(text)
     }
 
-    private fun setContent(s: QueueUiState): RecordingActions {
+    private fun setContent(
+        s: QueueUiState,
+        quota: QuotaUiState = QuotaUiState(),
+    ): RecordingActions {
         val actions = RecordingActions()
         recording = actions
         rule.setContent {
-            QueueScreen(ui = s, errors = MutableSharedFlow(), actions = actions)
+            QueueScreen(ui = s, quota = quota, errors = MutableSharedFlow(), actions = actions)
         }
         rule.waitForIdle()
         return actions
@@ -144,14 +149,34 @@ class QueueScreenUiTest {
     fun tokenBannerShownWhenPresent() {
         setContent(QueueUiState.Ready(
             state(tokenReset = "Tokens reset at Tue Nov 24, 9:00 AM CST")))
-        scrollTo("Tokens reset at Tue Nov 24, 9:00 AM CST")
+        // Pinned header: always composed, never needs scrolling.
         assertTrue(exists("Tokens reset at Tue Nov 24, 9:00 AM CST"))
+        assertTrue(exists("GLM tokens: -"))
     }
 
     @Test
     fun tokenBannerHiddenWhenNull() {
         setContent(QueueUiState.Ready(state(tokenReset = null)))
         assertTrue(!exists("Tokens reset at"))
+    }
+
+    @Test
+    fun quotaFigureRenders() {
+        setContent(
+            QueueUiState.Ready(state()),
+            QuotaUiState(remaining = 35),
+        )
+        assertTrue(exists("GLM tokens: 35% remaining"))
+    }
+
+    @Test
+    fun quotaResetRendersAtZeroRemaining() {
+        setContent(
+            QueueUiState.Ready(state()),
+            QuotaUiState(remaining = 0, resetText = "Tokens reset at Mon Dec 1, 2:14 PM CST"),
+        )
+        assertTrue(exists("GLM tokens: 0% remaining"))
+        assertTrue(exists("Tokens reset at Mon Dec 1, 2:14 PM CST"))
     }
 
     @Test
@@ -214,8 +239,9 @@ class QueueScreenUiTest {
         )))
         scrollTo("Reviewed (1)").performClick() // expand
         rule.waitForIdle()
-        assertTrue(exists("Checked thing"))
+        // The expanded card lands below the viewport, scroll first.
         scrollTo("Unreview")
+        assertTrue(exists("Checked thing"))
         rule.onNodeWithText("Unreview").performClick()
         rule.waitForIdle()
         assertEquals(listOf("unreview:v1"), actions.calls)
@@ -228,10 +254,34 @@ class QueueScreenUiTest {
         rule.onNodeWithText("Disable").performClick()
         rule.waitForIdle()
         assertEquals(listOf("enabled:false"), actions.calls)
-        scrollTo("Refresh")
         rule.onNodeWithText("Refresh").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("enabled:false", "refresh"), actions.calls)
+        assertEquals(listOf("enabled:false", "refreshAll"), actions.calls)
+    }
+
+    @Test
+    fun quotaErrorShowsRawWithoutBlankingQueue() {
+        setContent(
+            QueueUiState.Ready(state(queued = listOf(session("q1", "Alpha task")))),
+            QuotaUiState(remaining = 12, error = "HTTP 502: bad gateway"),
+        )
+        // Cached figure stays on screen, raw error shown in the token area,
+        // and the queue sections still render below.
+        assertTrue(exists("GLM tokens: 12% remaining"))
+        assertTrue(exists("HTTP 502: bad gateway"))
+        assertTrue(exists("Queued"))
+        assertTrue(exists("Alpha task"))
+    }
+
+    @Test
+    fun quotaErrorOnlyStillShowsQueue() {
+        setContent(
+            QueueUiState.Ready(state()),
+            QuotaUiState(error = "Failed to connect to api.z.ai"),
+        )
+        assertTrue(exists("GLM tokens: -"))
+        assertTrue(exists("Failed to connect to api.z.ai"))
+        assertTrue(exists("Queue is empty."))
     }
 
     @Test
@@ -247,6 +297,6 @@ class QueueScreenUiTest {
         assertTrue(exists("Retry"))
         rule.onNodeWithText("Retry").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("refresh"), recording!!.calls)
+        assertEquals(listOf("refreshAll"), recording!!.calls)
     }
 }

@@ -66,17 +66,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.QueueUiState
+import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.Session
 import com.connor.devqueuemanager.data.parseTarget
-import com.connor.devqueuemanager.ui.theme.OnSurfaceMuted
-import com.connor.devqueuemanager.ui.theme.WarnBg
-import com.connor.devqueuemanager.ui.theme.WarnBorder
-import com.connor.devqueuemanager.ui.theme.WarnText
+import com.connor.devqueuemanager.ui.theme.warnBg
+import com.connor.devqueuemanager.ui.theme.warnBorder
+import com.connor.devqueuemanager.ui.theme.warnText
 import kotlinx.coroutines.flow.SharedFlow
 
 /** Everything the screen can ask the backend to do. Kept as an interface so
  *  UI tests can drive the screen without the repository. */
 interface QueueActions {
+    fun refreshAll()
     fun refresh()
     fun setTarget(target: Int)
     fun setEnabled(enabled: Boolean)
@@ -90,7 +91,12 @@ interface QueueActions {
 }
 
 @Composable
-fun QueueScreen(ui: QueueUiState, errors: SharedFlow<String>, actions: QueueActions) {
+fun QueueScreen(
+    ui: QueueUiState,
+    quota: QuotaUiState,
+    errors: SharedFlow<String>,
+    actions: QueueActions,
+) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         // Raw error text straight from the API / network stack, the same
@@ -102,40 +108,110 @@ fun QueueScreen(ui: QueueUiState, errors: SharedFlow<String>, actions: QueueActi
     // content never slides under either bar in any posture. Recomputed
     // from the live insets on every layout, never hardcoded.
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { inner ->
-        Box(
+        Column(
             Modifier
                 .fillMaxSize()
-                .padding(inner),
+                .padding(inner)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            // Pinned header, GLM token status, the token-reset banner and
+            // the controls stay visible without scrolling; only the session
+            // sections scroll.
+            GlmTokenArea(quota)
             when (val s = ui) {
                 is QueueUiState.Loading ->
-                    CircularProgressIndicator(Modifier.align(Alignment.Center))
-                is QueueUiState.Failed -> Column(
-                    Modifier
-                        .align(Alignment.Center)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                is QueueUiState.Failed -> Box(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text("Failed to load queue", fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        s.message,
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 13.sp,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = actions::refresh) {
-                        Text("Retry")
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Failed to load queue", fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            s.message,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 13.sp,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = actions::refreshAll) {
+                            Text("Retry")
+                        }
                     }
                 }
-                is QueueUiState.Ready -> QueueList(s.state, actions, inner)
+                is QueueUiState.Ready -> {
+                    s.state.tokenReset?.let { reset -> TokenResetBanner(reset) }
+                    ControlsCard(s.state, actions)
+                    QueueList(s.state, actions, Modifier.weight(1f).fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+/** GLM coding-plan tokens for the 5-hour window: "GLM tokens: N% remaining",
+ *  with the reset time (America/Chicago, the web app's format) when the
+ *  window is 100% used. Quota failures show raw here only and never touch
+ *  the queue sections; the last cached figure stays on screen. */
+@Composable
+private fun GlmTokenArea(quota: QuotaUiState) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            if (quota.remaining != null) {
+                Text(
+                    "GLM tokens: ${quota.remaining}% remaining",
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else {
+                Text(
+                    "GLM tokens: -",
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (quota.remaining == 0 && quota.resetText != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(quota.resetText, fontSize = 13.sp)
+            }
+            quota.error?.let { err ->
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    err,
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 12.sp,
+                )
             }
         }
     }
 }
 
 @Composable
-fun QueueList(state: QueueState, actions: QueueActions, inner: PaddingValues) {
+private fun TokenResetBanner(reset: String) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = warnBg(),
+        border = BorderStroke(1.dp, warnBorder()),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            reset,
+            color = warnText(),
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+fun QueueList(state: QueueState, actions: QueueActions, modifier: Modifier = Modifier) {
     // The queued order lives locally while a drag is in flight; a fresh
     // server state replaces it wholesale.
     var queued by remember(state.queued) { mutableStateOf(state.queued) }
@@ -150,32 +226,15 @@ fun QueueList(state: QueueState, actions: QueueActions, inner: PaddingValues) {
 
     LazyColumn(
         state = rememberLazyListState(),
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(inner)
+        modifier = modifier
             .testTag("queue-list"),   // UI tests scroll it (Robolectric viewport is small)
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "header") {
-            Text("Dev session queue", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        }
-        state.tokenReset?.let { reset ->
-            item(key = "token-reset") {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = WarnBg,
-                    border = BorderStroke(1.dp, WarnBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        reset,
-                        color = WarnText,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    )
-                }
+            Column {
+                Text("Dev session queue", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
             }
         }
         item(key = "note") {
@@ -187,10 +246,9 @@ fun QueueList(state: QueueState, actions: QueueActions, inner: PaddingValues) {
                     "are not shown.",
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                color = OnSurfaceMuted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        item(key = "controls") { ControlsCard(state, actions) }
 
         sectionHeader("Queued")
         if (queued.isEmpty()) {
@@ -290,12 +348,12 @@ fun QueueList(state: QueueState, actions: QueueActions, inner: PaddingValues) {
         if (state.reviewed.isNotEmpty()) {
             item(key = "reviewed-header") {
                 TextButton(onClick = { reviewedOpen = !reviewedOpen }) {
-                    Text("Reviewed (${state.reviewed.size})", color = OnSurfaceMuted)
+                    Text("Reviewed (${state.reviewed.size})", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Icon(
                         if (reviewedOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                         contentDescription = if (reviewedOpen) "Collapse reviewed"
                         else "Expand reviewed",
-                        tint = OnSurfaceMuted,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -327,7 +385,7 @@ private fun LazyListScope.sectionHeader(title: String) {
 
 @Composable
 private fun EmptyText(text: String) {
-    Text(text, fontStyle = FontStyle.Italic, color = OnSurfaceMuted)
+    Text(text, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** One queued entry: drag-to-reorder (long-press), pause/resume, move
@@ -400,7 +458,7 @@ fun SessionCard(
                     Icon(
                         Icons.Filled.DragIndicator,
                         contentDescription = "Drag to reorder",
-                        tint = OnSurfaceMuted,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .padding(end = 8.dp)
                             .size(18.dp),
@@ -425,14 +483,18 @@ fun SessionCard(
                 .joinToString(" · ")
             if (meta.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
-                Text(meta, fontSize = 12.sp, color = OnSurfaceMuted)
+                Text(
+                    meta,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (s.displaySection == "finished" && s.finishedAt != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     "completed ${s.finishedAt}",
                     fontSize = 12.sp,
-                    color = OnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (actions != null) {
@@ -507,7 +569,7 @@ private fun ControlsCard(state: QueueState, actions: QueueActions) {
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Button(onClick = actions::refresh) {
+            Button(onClick = actions::refreshAll) {
                 Text("Refresh")
             }
         }

@@ -45,17 +45,34 @@ android {
             buildSecret("devQueueViewerKey", """["queue"]["viewerKey"]""")
         )
 
+        // GLM/Z.ai coding-plan quota (the public quota-monitor endpoint).
+        // The key is user-entered in the app's settings and kept out of
+        // the repo. Sent RAW in
+        // the Authorization header, not Bearer.
+        buildConfigField(
+            "String",
+            "ZAI_API_KEY",
+            buildSecret("zaiQuotaKey", """["build"]["quotaKey"]""")
+        )
+
         // E2E builds (the e2e runner always passes -Papp.e2e=true)
-        // point at the scenario's local test backend on the host loopback
-        // alias instead of the live API, so write tests never touch
-        // the user's real queue. Cleartext to 10.0.2.2 only is allowed for
-        // every build via network_security_config.xml (harmless off-emulator).
+        // point BOTH backends at the scenario's local test doubles on the
+        // host loopback alias instead of the live APIs, so write tests never
+        // touch the user's real queue and the undocumented quota endpoint is
+        // never hammered. Cleartext to 10.0.2.2 only is allowed for every
+        // build via network_security_config.xml (harmless off-emulator).
         val e2e = providers.gradleProperty("app.e2e").orNull == "true"
         buildConfigField(
             "String",
             "DEV_QUEUE_BASE_URL",
             if (e2e) "\"http://10.0.2.2:8791/dev-queue/\""
             else "\"https://queue.example.com/\""
+        )
+        buildConfigField(
+            "String",
+            "ZAI_QUOTA_URL",
+            if (e2e) "\"http://10.0.2.2:8791/api/monitor/usage/quota/limit\""
+            else "\"https://api.z.ai/api/monitor/usage/quota/limit\""
         )
 
         // Content hash of the app source, passed by scripts/android-release as

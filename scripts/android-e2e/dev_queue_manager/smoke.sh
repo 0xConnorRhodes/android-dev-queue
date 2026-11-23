@@ -6,7 +6,9 @@
 #   token reset, 1 finished, 1 reviewed, token banner, target 3, enabled.
 # Asserts every section, badges, the completed line, the reviewed collapse,
 # and (second leg) the empty states + disabled daemon on a bare state.
-# Postures: screenshots + status-bar legibility in folded AND unfolded
+# Themes: a dark-theme leg relaunches the app in system dark (screenshots +
+# status bar + fold cycles there too), then restores light for the remaining
+# legs. Postures: screenshots + status-bar legibility in folded AND unfolded
 # states, with fold/unfold cycles, on fold AVDs (guarded).
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -74,7 +76,7 @@ fi
 # Lower sections are below the fold: scroll_to doubles as the assert (it
 # polls the dump until the node has on-screen bounds).
 e2e_scroll_to_text "E2E Paused Probe $RUN_ID" 12
-e2e_assert_text "external"
+e2e_scroll_to_text "external" 12
 e2e_assert_text "paused"
 e2e_scroll_to_text "E2E Running Probe $RUN_ID" 12
 e2e_assert_text "waiting for token reset"
@@ -114,6 +116,29 @@ if [ -n "$STATE" ]; then
     adb_e emu unfold; sleep 4
     reset_size
 fi
+
+# --- dark theme leg: recreation in system dark -------------------------------
+DQ_THEME dark
+adb_e shell am force-stop "$PKG"
+DQ_LAUNCH
+e2e_wait_text "E2E Queue One $RUN_ID" 15
+# Pinned header renders in dark; no quota seeded -> em-dash figure.
+e2e_assert_text "GLM tokens: -"
+e2e_assert_text "Tokens reset at Tue Nov 24, 9:00 AM CST"
+e2e_screenshot 05-dark-full-queue
+e2e_assert_status_bar_legible "$E2E_OUT/05-dark-full-queue.png" dark
+STATE=$(adb_e shell cmd device_state print-state 2>/dev/null | tr -dc '0-9')
+if [ -n "$STATE" ]; then
+    adb_e emu fold; sleep 4
+    e2e_scroll_up_to_text "Dev session queue" 6
+    e2e_wait_text "E2E Queue One $RUN_ID" 15
+    e2e_screenshot_matching_display 06-dark-folded
+    e2e_assert_status_bar_legible "$E2E_OUT/06-dark-folded.png" dark-folded
+    adb_e emu unfold; sleep 4
+    reset_size
+fi
+DQ_THEME light
+adb_e shell am force-stop "$PKG"
 
 # --- leg 2: bare state -> empty states + disabled daemon -----------------------
 adb_e shell am force-stop "$PKG"

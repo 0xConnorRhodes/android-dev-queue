@@ -3,6 +3,7 @@ package com.connor.devqueuemanager.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.connor.devqueuemanager.QueueApp
+import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.QueueUiState
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,8 +12,10 @@ class QueueViewModel(app: Application) : AndroidViewModel(app), QueueActions {
     private val repo = QueueApp.get(app).repo
 
     val ui: StateFlow<QueueUiState> = repo.ui
+    val quota: StateFlow<QuotaUiState> = repo.quota
     val errors: SharedFlow<String> = repo.errors
 
+    override fun refreshAll() = repo.refreshAll()
     override fun refresh() = repo.refresh()
     override fun setTarget(target: Int) = repo.setTarget(target)
     override fun setEnabled(enabled: Boolean) = repo.setEnabled(enabled)

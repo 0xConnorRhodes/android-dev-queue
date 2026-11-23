@@ -31,6 +31,8 @@ MOUNT = "/dev-queue/"
 # what GET api/state returns, so the double stores the clean shape and
 # derives sections the same way app.py's state() does.
 EXPECTED_KEY = None  # set by /__seed; None = seed not done yet
+EXPECTED_ZAI_KEY = None  # set by /__seed when a quota is seeded
+QUOTA = None  # full quota-monitor response body, verbatim
 
 
 def now():
@@ -183,28 +185,58 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"ok": True})
         elif path == "/__state":
             self._send(200, {"state": BACKEND.state(),
-                             "sessions": list(BACKEND.sessions.values())})
+                             "sessions": list(BACKEND.sessions.values()),
+                             "quota": QUOTA})
         elif path == MOUNT + "api/state":
             if not self._authorized():
                 return
             self._send(200, BACKEND.state())
+        elif path == "/api/monitor/usage/quota/limit":
+            # The Z.ai quota monitor: raw key in Authorization (NOT Bearer).
+            # A Bearer-prefixed header is rejected so an app regression to
+            # Bearer placement fails loudly here instead of silently.
+            auth = self.headers.get("Authorization")
+            if not auth or auth.startswith("Bearer "):
+                self._send(401, {"error": "Invalid API Key"})
+                return
+            if auth != EXPECTED_ZAI_KEY:
+                self._send(401, {"error": "Invalid API Key"})
+                return
+            if QUOTA is None:
+                self._send(500, {"error": "quota not seeded; POST /__seed first"})
+                return
+            self._send(200, QUOTA)
         else:
             self._send(404, {"error": "no such route"})
 
     def do_POST(self):
-        global EXPECTED_KEY
+        global EXPECTED_KEY, QUOTA, EXPECTED_ZAI_KEY
         path = self.path.split("?")[0]
         body = self._body()
         if path == "/__seed":
-            # Scenario control: {key, sessions, target, enabled, token_reset}
-            EXPECTED_KEY = body.get("key")
-            BACKEND.__init__()
-            BACKEND.target = int(body.get("target", 3))
-            BACKEND.enabled = bool(body.get("enabled", True))
-            BACKEND.token_reset = body.get("token_reset")
-            for doc in body.get("sessions", []):
-                BACKEND.sessions[doc["id"]] = dict(doc)
-            self._send(200, {"ok": True, "count": len(BACKEND.sessions)})
+            # Scenario control. Queue seed: {key, sessions, target, enabled,
+            # token_reset}. Quota seed: {zai_key, quota} (full response
+            # body), queue state untouched, so quota legs can reseed while
+            # the app keeps running.
+            global QUOTA, EXPECTED_ZAI_KEY
+            handled = False
+            if "sessions" in body:
+                EXPECTED_KEY = body.get("key")
+                BACKEND.__init__()
+                BACKEND.target = int(body.get("target", 3))
+                BACKEND.enabled = bool(body.get("enabled", True))
+                BACKEND.token_reset = body.get("token_reset")
+                for doc in body.get("sessions", []):
+                    BACKEND.sessions[doc["id"]] = dict(doc)
+                handled = True
+            if "quota" in body:
+                EXPECTED_ZAI_KEY = body.get("zai_key")
+                QUOTA = body["quota"]
+                handled = True
+            if handled:
+                self._send(200, {"ok": True, "count": len(BACKEND.sessions)})
+                return
+            self._send(400, {"error": "seed body has neither sessions nor quota"})
             return
         if path == MOUNT + "api/config":
             if not self._authorized():

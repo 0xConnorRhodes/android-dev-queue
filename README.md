@@ -10,9 +10,18 @@ the only actor that launches or stops anything.
 
 ## What it shows
 
+- GLM token status, pinned at the top with the controls so it is visible
+  without scrolling: "GLM tokens: N% remaining" for the 5-hour coding-plan
+  window (from Z.ai's undocumented quota monitor, fetched once per refresh
+  trigger, never a timer). At 0% remaining it also shows the reset time in
+  America/Chicago, the web app's format. Quota failures show raw in the
+  token area only, keep the last cached figure, and never blank the queue.
+  The key is user-entered in the app's settings, sent RAW in the Authorization header
+  (not Bearer); redirects disabled.
 - Token reset banner when any running session is waiting for the reset.
 - Target active sessions (0..10) with Set, daemon enabled/disabled with a
-  toggle, manual Refresh.
+  toggle, manual Refresh. The token area, banner, and controls are pinned;
+  the session sections scroll under them.
 - Queued section in queue order: pause/resume, move up/down, drag-to-reorder
   (long-press; posts the full new order to api/reorder), cancel. Paused
   entries are dimmed.
@@ -24,6 +33,15 @@ the only actor that launches or stops anything.
 Errors are surfaced raw (HTTP code + server `error` text, or the network
 exception message) in a snackbar, no friendly rewriting.
 
+## Theming
+
+Follows the system theme (dark when the system is dark, light when light).
+No in-app toggle, no persisted override. Status/nav bar icon appearance is
+switched with the theme (dark icons on light, light icons on dark) via a
+SideEffect so it survives fold/unfold recreation and theme flips, never
+SystemBarStyle.auto() alone (see the shared status-bar-icon-
+contrast-edge-to-edge.md).
+
 ## Behaviour
 
 - **Cache-first launch**: the last successful GET api/state response is
@@ -34,7 +52,10 @@ exception message) in a snackbar, no friendly rewriting.
   on cold start AND on every warm foregrounding (launcher icon, Recents,
   back from another app), one refresh path, no polling timer. Manual
   Refresh and post-action reloads (every action reloads, like the web
-  page) are the other triggers.
+  page) are the other triggers. The GLM quota is fetched on exactly the
+  same triggers (launch, foregrounding, manual Refresh), once each; the
+  last successful quota response is cached alongside the queue state and
+  rendered before the network answers.
 
 ## Backend / auth
 
@@ -49,11 +70,16 @@ page itself stays behind SSO.
 ## E2E builds
 
 `the e2e runner dev_queue_manager` passes `-Papp.e2e=true`, which
-points BuildConfig.DEV_QUEUE_BASE_URL at a local test backend on the
-emulator host (`http://10.0.2.2:8791/dev-queue/`) served
-by `scripts/android-e2e/dev_queue_manager/backend.py`, write tests never
-touch the user's real queue. Cleartext is pinned to 10.0.2.2 only
-(network_security_config.xml).
+points BOTH backends at local test doubles on the emulator host (the queue
+API under `/dev-queue/` and the quota monitor under
+`/api/monitor/usage/quota/limit` on the same
+`scripts/android-e2e/dev_queue_manager/backend.py`), write tests never
+touch the user's real queue and the undocumented quota endpoint is never
+hammered. The doubles require the configured synthetic keys, so a passing scenario
+proves what the app sends. Cleartext is pinned to 10.0.2.2 only
+(network_security_config.xml). Dark theme is covered by dedicated legs
+(`DQ_THEME dark` in smoke + write-actions; pooled AVDs boot pristine, so
+the scenario sets night mode every run).
 
 ## Building
 
