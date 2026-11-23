@@ -153,7 +153,7 @@ e2e_screenshot 12-after-cancel
 e2e_assert_status_bar_legible "$E2E_OUT/12-after-cancel.png" cancel
 
 # --- WRITE: daemon toggle ------------------------------------------------------
-e2e_scroll_up_to_text "Dev session queue" 6
+e2e_scroll_up_to_text "Daemon:" 10
 e2e_tap_text "Disable"
 e2e_wait_text "disabled" 15
 [ "$(DQ_STATE | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"]["enabled"])')" = "False" ] \
@@ -180,7 +180,7 @@ if e2e_text_on_screen "Reviewed ("; then
     echo "e2e: reviewed section still present after unreview" >&2
     exit 1
 fi
-e2e_scroll_up_to_text "Dev session queue" 6
+e2e_scroll_up_to_text "Daemon:" 10
 e2e_scroll_to_text "Mark reviewed" 12
 REV=$(DQ_SESSION "f1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["reviewed_at"] or "none")')
 [ "$REV" = "none" ] || { echo "e2e: server did not clear reviewed_at: $REV" >&2; exit 1; }

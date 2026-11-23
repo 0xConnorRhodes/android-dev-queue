@@ -1,3 +1,15 @@
+* Header scrolls away with the content (no fixed overhang)
+<2026-11-23 Sun>
+
+- The GLM token gauge, token-reset banner, and the target/daemon/Refresh
+  controls moved from a fixed header into the leading items of the
+  scrolling list: scrolling down takes the whole header block off the
+  top of the screen and scrolling back returns it. Supersedes the v2
+  "pinned and always visible" placement (the user's call after seeing it
+  as a constant overhang). Loading/Failed states keep the token gauge
+  above the spinner/failure message (no list in those states). Viewport
+  insets unchanged: content never slides under the status/nav bars.
+
 * GLM token gauge shows percentage USED, not remaining
 <2026-11-23 Sun>
 

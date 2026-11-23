@@ -115,39 +115,36 @@ fun QueueScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // Pinned header, GLM token status, the token-reset banner and
-            // the controls stay visible without scrolling; only the session
-            // sections scroll.
-            GlmTokenArea(quota)
-            when (val s = ui) {
-                is QueueUiState.Loading ->
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                is QueueUiState.Failed -> Box(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Failed to load queue", fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            s.message,
-                            color = MaterialTheme.colorScheme.error,
-                            fontSize = 13.sp,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = actions::refreshAll) {
-                            Text("Retry")
-                        }
-                    }
+        // GLM token status stays above the spinner / failure message in
+        // the no-list states; in the Ready state it is the first item of
+        // the scrolling list itself (it scrolls away with the content).
+        GlmTokenArea(quota)
+        when (val s = ui) {
+            is QueueUiState.Loading ->
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
-                is QueueUiState.Ready -> {
-                    s.state.tokenReset?.let { reset -> TokenResetBanner(reset) }
-                    ControlsCard(s.state, actions)
-                    QueueList(s.state, actions, Modifier.weight(1f).fillMaxWidth())
+            is QueueUiState.Failed -> Box(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Failed to load queue", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        s.message,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = actions::refreshAll) {
+                        Text("Retry")
+                    }
                 }
             }
+            is QueueUiState.Ready ->
+                QueueList(s.state, quota, actions, Modifier.weight(1f).fillMaxWidth())
+        }
         }
     }
 }
@@ -212,7 +209,12 @@ private fun TokenResetBanner(reset: String) {
 }
 
 @Composable
-fun QueueList(state: QueueState, actions: QueueActions, modifier: Modifier = Modifier) {
+fun QueueList(
+    state: QueueState,
+    quota: QuotaUiState,
+    actions: QueueActions,
+    modifier: Modifier = Modifier,
+) {
     // The queued order lives locally while a drag is in flight; a fresh
     // server state replaces it wholesale.
     var queued by remember(state.queued) { mutableStateOf(state.queued) }
@@ -232,6 +234,13 @@ fun QueueList(state: QueueState, actions: QueueActions, modifier: Modifier = Mod
         contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // The whole header block is INSIDE the list: it scrolls away with
+        // the content (no fixed overhang), and comes back at the top.
+        item(key = "glm") { GlmTokenArea(quota) }
+        state.tokenReset?.let { reset ->
+            item(key = "token-reset") { TokenResetBanner(reset) }
+        }
+        item(key = "controls") { ControlsCard(state, actions) }
         item(key = "header") {
             Column {
                 Text("Dev session queue", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)

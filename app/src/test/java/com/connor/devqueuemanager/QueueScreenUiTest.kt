@@ -118,6 +118,9 @@ class QueueScreenUiTest {
                 finishedAt = "2026-11-24T10:00:00Z")),
             reviewed = listOf(session("v1", "Delta checked", section = "finished")),
         )))
+        // GLM + banner + controls now lead the list; sections sit below
+        // the Robolectric viewport fold.
+        scrollTo("Alpha task")
         assertTrue(exists("Queued"))
         assertTrue(exists("Alpha task"))
         scrollTo("Running")
@@ -250,6 +253,7 @@ class QueueScreenUiTest {
     @Test
     fun daemonToggleAndRefresh() {
         val actions = setContent(QueueUiState.Ready(state(target = 3, enabled = true)))
+        scrollTo("Disable")
         assertTrue(exists("enabled"))
         rule.onNodeWithText("Disable").performClick()
         rule.waitForIdle()
@@ -269,6 +273,7 @@ class QueueScreenUiTest {
         // and the queue sections still render below.
         assertTrue(exists("GLM tokens: 12% used"))
         assertTrue(exists("HTTP 502: bad gateway"))
+        scrollTo("Alpha task")
         assertTrue(exists("Queued"))
         assertTrue(exists("Alpha task"))
     }
@@ -281,6 +286,7 @@ class QueueScreenUiTest {
         )
         assertTrue(exists("GLM tokens: -"))
         assertTrue(exists("Failed to connect to api.z.ai"))
+        scrollTo("Queue is empty.")
         assertTrue(exists("Queue is empty."))
     }
 
