@@ -96,6 +96,7 @@ e2e_launch "$PKG"; sleep 3
 e2e_wait_text "no 5-hour TOKENS_LIMIT row in quota response (unit 3, number 5)" 20
 e2e_assert_text "GLM tokens: 100% used"             # cached figure kept
 e2e_assert_text "Running"                            # queue untouched
+e2e_scroll_to_text "E2E Quota Running $RUN_ID" 12    # below the fold
 e2e_assert_text "E2E Quota Running $RUN_ID"
 e2e_screenshot 22-quota-error
 e2e_assert_status_bar_legible "$E2E_OUT/22-quota-error.png" quota-error
@@ -114,15 +115,13 @@ def s(id, title, pos, **kw):
                 finished_at=None, reviewed_at=None)
     base.update(kw)
     return base
-rows = [
-    s(f"qq1-{run}", f"E2E Quota Queue {run}", 10),
-    s(f"qf1-{run}", f"E2E Quota Fill 2 {run}", 20),
-    s(f"qf2-{run}", f"E2E Quota Fill 3 {run}", 30),
-    s(f"qf3-{run}", f"E2E Quota Fill 4 {run}", 40),
-    s(f"qf4-{run}", f"E2E Quota Fill 5 {run}", 50),
-    s(f"rf1-{run}", f"E2E Quota Running {run}", 0, state="running",
-      display_section="running", display_label="working"),
-]
+rows = [s(f"qq1-{run}", f"E2E Quota Queue {run}", 10)]
+for i in range(2, 10):   # enough fillers that the list MUST scroll
+    rows.append(s(f"qf{i}-{run}", f"E2E Quota Fill {i} {run}", i * 10))
+rows.append(s(f"rf1-{run}", f"E2E Quota Running {run}", 0, state="running",
+              display_section="running", display_label="working"))
+rows.append(s(f"ff1-{run}", f"E2E Quota Done {run}", 0, state="closed",
+              display_section="finished", finished_at="2026-11-24T10:00:00Z"))
 print(json.dumps({"target": 3, "enabled": True, "token_reset": None,
                   "sessions": rows}))
 PY
@@ -134,8 +133,8 @@ e2e_launch "$PKG"; sleep 3
 PID2=$(adb_e shell pidof "$PKG" | tr -d '[:space:]')
 [ -n "$PID2" ] && [ "$PID1" = "$PID2" ] || { echo "e2e: warm relaunch check failed ($PID1 -> $PID2)" >&2; exit 1; }
 # Scroll deep: the header must leave the dump entirely (no fixed overhang).
-e2e_scroll_to_text "E2E Quota Fill 5 $RUN_ID" 15
-e2e_assert_text "E2E Quota Fill 5 $RUN_ID"
+e2e_scroll_to_text "E2E Quota Fill 8 $RUN_ID" 15
+e2e_assert_text "E2E Quota Fill 8 $RUN_ID"
 for gone in "GLM tokens:" "Target active sessions:" "Daemon:"; do
     if e2e_text_on_screen "$gone"; then
         echo "e2e: '$gone' still visible after scrolling down, header did not scroll away" >&2
@@ -144,8 +143,18 @@ for gone in "GLM tokens:" "Target active sessions:" "Daemon:"; do
 done
 e2e_screenshot 24-header-scrolled-away
 e2e_assert_status_bar_legible "$E2E_OUT/24-header-scrolled-away.png" header-gone
-# scroll back to the top: header returns, controls still live
-e2e_scroll_up_to_text "GLM tokens:" 12
+# scroll back to the top: header returns, controls still live. Finger-down
+# swipes walk the list to the top (big jumps; extra swipes at the top just
+# rubber-band harmlessly) until the gauge is in the dump.
+for attempt in 1 2 3 4 5; do
+    for i in 1 2 3 4; do
+        e2e_text_on_screen "GLM tokens:" && break 2
+        adb_e shell input swipe 90 600 90 1500 250
+        sleep 0.6
+    done
+    sleep 1
+done
+e2e_wait_text "GLM tokens:" 15
 e2e_assert_text "Target active sessions:"
 e2e_assert_text "Daemon:"
 e2e_tap_text "Refresh"

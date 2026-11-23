@@ -118,7 +118,9 @@ fun QueueScreen(
         // GLM token status stays above the spinner / failure message in
         // the no-list states; in the Ready state it is the first item of
         // the scrolling list itself (it scrolls away with the content).
-        GlmTokenArea(quota)
+        if (ui is QueueUiState.Loading || ui is QueueUiState.Failed) {
+            GlmTokenArea(quota)
+        }
         when (val s = ui) {
             is QueueUiState.Loading ->
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

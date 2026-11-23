@@ -153,7 +153,18 @@ e2e_screenshot 12-after-cancel
 e2e_assert_status_bar_legible "$E2E_OUT/12-after-cancel.png" cancel
 
 # --- WRITE: daemon toggle ------------------------------------------------------
-e2e_scroll_up_to_text "Daemon:" 10
+# The header is inside the scrollable now, walk the list back to the top
+# until the daemon row is in the dump (swipe-down loop; the helper's
+# adjust step can bounce at the top).
+for attempt in 1 2 3; do
+    for i in 1 2 3 4; do
+        e2e_text_on_screen "Daemon:" && break 2
+        adb_e shell input swipe 540 600 540 1500 250
+        sleep 0.6
+    done
+    sleep 1
+done
+e2e_wait_text "Daemon:" 15
 e2e_tap_text "Disable"
 e2e_wait_text "disabled" 15
 [ "$(DQ_STATE | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"]["enabled"])')" = "False" ] \
@@ -180,7 +191,14 @@ if e2e_text_on_screen "Reviewed ("; then
     echo "e2e: reviewed section still present after unreview" >&2
     exit 1
 fi
-e2e_scroll_up_to_text "Daemon:" 10
+for attempt in 1 2 3; do
+    for i in 1 2 3 4; do
+        e2e_text_on_screen "Daemon:" && break 2
+        adb_e shell input swipe 540 600 540 1500 250
+        sleep 0.6
+    done
+    sleep 1
+done
 e2e_scroll_to_text "Mark reviewed" 12
 REV=$(DQ_SESSION "f1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["reviewed_at"] or "none")')
 [ "$REV" = "none" ] || { echo "e2e: server did not clear reviewed_at: $REV" >&2; exit 1; }
