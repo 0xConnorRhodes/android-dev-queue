@@ -55,7 +55,7 @@ class QueueApi(
     }
 
     fun setModel(id: String, model: String) {
-        val body = JSONObject().put("model", model)
+        val body = JSONObject().put("model", model).put("provider", MODEL_PROVIDER)
         call("api/sessions/${Uri.encode(id)}/model", body)
     }
 

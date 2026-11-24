@@ -229,18 +229,24 @@ class QueueScreenUiTest {
     }
 
     @Test
-    fun modelToggleAndStartFire() {
+    fun modelDropdownAndStartFire() {
         val actions = setContent(QueueUiState.Ready(state(
-            queued = listOf(session("a", "Toggle one")),
+            queued = listOf(session("a", "Dropdown one")),
             running = listOf(session("r", "Running muse", section = "running",
                 model = "muse/muse-coding", modelLabel = "Muse Coding")),
         )))
-        scrollTo("Toggle one")
-        // Queued GLM card: label badge + toggle to Muse + Start now.
+        scrollTo("Dropdown one")
+        // Queued GLM card: badge + dropdown showing current model + Start now.
         assertTrue(exists("GLM-5.3-Flash"))
-        rule.onNodeWithText("Use Muse Coding").performClick()
+        rule.onNodeWithText("Model: GLM-5.3-Flash").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("model:a:muse/muse-coding"), actions.calls)
+        // Dropdown lists exactly the four models.
+        assertTrue(exists("Muse Coding"))
+        assertTrue(exists("GLM-5.3"))
+        assertTrue(exists("GLM-5.4"))
+        rule.onNodeWithText("GLM-5.4").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("model:a:zai/glm-5.4"), actions.calls)
         rule.onNodeWithText("Start now").performClick()
         rule.waitForIdle()
         assertEquals("start:a", actions.calls.last())

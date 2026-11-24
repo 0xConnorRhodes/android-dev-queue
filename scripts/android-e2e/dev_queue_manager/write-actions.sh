@@ -66,16 +66,22 @@ PY
 DQ_LAUNCH
 e2e_wait_text "$T1" 15
 
-# --- WRITE: model toggle + start now on the first queued card ----------------
-e2e_tap_text "Use Muse Coding"
-e2e_wait_text "Use GLM-5.3-Flash" 15       # button flips after reload
+# --- WRITE: model dropdown + start now on the first queued card --------------
+e2e_tap_text "Model: GLM-5.3-Flash"
+e2e_wait_text "Muse Coding" 15            # dropdown opens with all options
+e2e_tap_text "Muse Coding"
+e2e_wait_text "Model: Muse Coding" 15     # dropdown shows new model after reload
 [ "$(DQ_SESSION "q1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("model"))')" = "muse/muse-coding" ] \
     || { echo "e2e: server did not set q1 model to muse" >&2; exit 1; }
+[ "$(DQ_SESSION "q1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("provider"))')" = "pi" ] \
+    || { echo "e2e: server did not set q1 provider to pi" >&2; exit 1; }
 e2e_assert_text "Muse Coding"               # model label badge on the card
-e2e_tap_text "Use GLM-5.3-Flash"
-e2e_wait_text "Use Muse Coding" 15
-[ "$(DQ_SESSION "q1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("model"))')" = "zai/glm-5.3-flash" ] \
-    || { echo "e2e: server did not set q1 model back to glm" >&2; exit 1; }
+e2e_tap_text "Model: Muse Coding"
+e2e_wait_text "GLM-5.4" 15
+e2e_tap_text "GLM-5.4"
+e2e_wait_text "Model: GLM-5.4" 15
+[ "$(DQ_SESSION "q1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("model"))')" = "zai/glm-5.4" ] \
+    || { echo "e2e: server did not set q1 model to glm-5.4" >&2; exit 1; }
 e2e_tap_text "Start now"
 sleep 3
 [ "$(DQ_SESSION "q1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("start_requested"))')" = "True" ] \

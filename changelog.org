@@ -1,3 +1,14 @@
+* Model dropdown replaces the model toggle
+<2026-11-24 Tue>
+
+- Queued cards get a model dropdown instead of the two-way toggle,
+  listing Muse Coding, GLM-5.3-Flash, GLM-5.3, and GLM-5.4. The
+  selected value is the record's current model. Picking another
+  option POSTs sessions/<id>/model; the server sets provider pi
+  alongside the model. Same dropdown and model list in the web
+  queue manager. GLM-5.3 and GLM-5.4 count toward the daemon target
+  and quota gate like GLM-5.3-Flash; Muse Coding stays exempt.
+
 * Slim pinned token bar; rest of the header scrolls (v5)
 <2026-11-23 Sun>
 

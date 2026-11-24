@@ -32,6 +32,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -334,15 +336,7 @@ fun QueueList(
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (s.model == com.connor.devqueuemanager.data.MUSE_MODEL) {
-                                    TextButton(onClick = { actions.setModel(s.id, com.connor.devqueuemanager.data.GLM_MODEL) }) {
-                                        Text("Use GLM-5.3-Flash")
-                                    }
-                                } else {
-                                    TextButton(onClick = { actions.setModel(s.id, com.connor.devqueuemanager.data.MUSE_MODEL) }) {
-                                        Text("Use Muse Coding")
-                                    }
-                                }
+                                ModelDropdown(s, actions)
                                 TextButton(onClick = { actions.startNow(s.id) }) { Text("Start now") }
                             }
                         }
@@ -551,6 +545,30 @@ private fun Badge(text: String) {
             fontSize = 10.sp,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
+    }
+}
+
+/** Model dropdown for a queued session. Selected value is the
+ *  record's current model; picking another option POSTs it (the
+ *  server sets provider pi alongside it). */
+@Composable
+private fun ModelDropdown(s: Session, actions: QueueActions) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }, modifier = Modifier.testTag("model-dropdown-${s.id}")) {
+            Text("Model: ${s.modelLabel}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            com.connor.devqueuemanager.data.MODEL_OPTIONS.forEach { (model, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        expanded = false
+                        if (model != s.model) actions.setModel(s.id, model)
+                    },
+                )
+            }
+        }
     }
 }
 

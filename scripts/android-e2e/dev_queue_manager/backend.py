@@ -90,14 +90,18 @@ class Backend:
         elif action == "model":
             model = (body or {}).get("model")
             labels = {"zai/glm-5.3-flash": "GLM-5.3-Flash",
+                      "zai/glm-5.3": "GLM-5.3",
+                      "zai/glm-5.4": "GLM-5.4",
                       "muse/muse-coding": "Muse Coding"}
             if model not in labels:
                 return 400, {"error": f"model must be one of: "
-                             f"muse/muse-coding, zai/glm-5.3-flash; "
+                             f"muse/muse-coding, zai/glm-5.3, "
+                             f"zai/glm-5.3-flash, zai/glm-5.4; "
                              f"got {model!r}"}
             if state != "queued":
                 return 409, {"error": f"cannot set model on a session in state {state}"}
             doc["model"] = model
+            doc["provider"] = "pi"
             doc["model_label"] = labels[model]
         elif action == "start":
             if state != "queued":
