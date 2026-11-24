@@ -54,6 +54,11 @@ class QueueApi(
         call("api/sessions/${Uri.encode(id)}/$action", JSONObject())
     }
 
+    fun setModel(id: String, model: String) {
+        val body = JSONObject().put("model", model)
+        call("api/sessions/${Uri.encode(id)}/model", body)
+    }
+
     fun move(id: String, direction: String) {
         val body = JSONObject().put("direction", direction)
         call("api/sessions/${Uri.encode(id)}/move", body)

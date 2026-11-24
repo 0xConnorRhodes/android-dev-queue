@@ -35,11 +35,13 @@ private fun session(
     external: Boolean = false,
     label: String = "",
     finishedAt: String? = null,
+    model: String = "zai/glm-5.3-flash",
+    modelLabel: String = "GLM-5.3-Flash",
 ) = Session(
     id = id, title = title, env = "host-c", state = "queued", paused = paused,
     branch = "t3/x", scopes = listOf("apps"), external = external,
     displaySection = section, displayLabel = label, finishedAt = finishedAt,
-    reviewedAt = null,
+    reviewedAt = null, model = model, modelLabel = modelLabel,
 )
 
 /** Rung 1: render the full screen under Robolectric and assert section
@@ -72,6 +74,8 @@ class QueueScreenUiTest {
         override fun unreview(id: String) { calls.add("unreview:$id") }
         override fun move(id: String, direction: String) { calls.add("move:$id:$direction") }
         override fun reorder(order: List<String>) { calls.add("reorder:$order") }
+        override fun setModel(id: String, model: String) { calls.add("model:$id:$model") }
+        override fun startNow(id: String) { calls.add("start:$id") }
     }
 
     private fun state(
@@ -222,6 +226,27 @@ class QueueScreenUiTest {
         rule.onAllNodesWithText("Cancel")[0].performClick()
         rule.waitForIdle()
         assertEquals("cancel:a", actions.calls.last())
+    }
+
+    @Test
+    fun modelToggleAndStartFire() {
+        val actions = setContent(QueueUiState.Ready(state(
+            queued = listOf(session("a", "Toggle one")),
+            running = listOf(session("r", "Running muse", section = "running",
+                model = "muse/muse-coding", modelLabel = "Muse Coding")),
+        )))
+        scrollTo("Toggle one")
+        // Queued GLM card: label badge + toggle to Muse + Start now.
+        assertTrue(exists("GLM-5.3-Flash"))
+        rule.onNodeWithText("Use Muse Coding").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("model:a:muse/muse-coding"), actions.calls)
+        rule.onNodeWithText("Start now").performClick()
+        rule.waitForIdle()
+        assertEquals("start:a", actions.calls.last())
+        // Running card shows its model as a label.
+        scrollTo("Running muse")
+        assertTrue(exists("Muse Coding"))
     }
 
     @Test

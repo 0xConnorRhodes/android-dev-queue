@@ -87,6 +87,22 @@ class Backend:
             if state != "queued":
                 return 409, {"error": f"cannot cancel a session in state {state}"}
             doc["state"] = "cancelled"
+        elif action == "model":
+            model = (body or {}).get("model")
+            labels = {"zai/glm-5.3-flash": "GLM-5.3-Flash",
+                      "muse/muse-coding": "Muse Coding"}
+            if model not in labels:
+                return 400, {"error": f"model must be one of: "
+                             f"muse/muse-coding, zai/glm-5.3-flash; "
+                             f"got {model!r}"}
+            if state != "queued":
+                return 409, {"error": f"cannot set model on a session in state {state}"}
+            doc["model"] = model
+            doc["model_label"] = labels[model]
+        elif action == "start":
+            if state != "queued":
+                return 409, {"error": f"cannot start a session in state {state}"}
+            doc["start_requested"] = True
         elif action == "review":
             if doc["display_section"] != "finished" or doc.get("reviewed_at"):
                 return 409, {"error": f"cannot review a session in state {state}"}

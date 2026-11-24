@@ -26,6 +26,8 @@ class QueueStateTest {
          "paused": true, "position": 10, "branch": "t3/feat-a",
          "scopes": ["app"], "external": false,
          "display_section": "queued", "display_label": "",
+         "model": "muse/muse-coding", "model_label": "Muse Coding",
+         "start_requested": true,
          "finished_at": null, "reviewed_at": null},
         {"id": "s2", "title": "External probe", "env": "", "state": "queued",
          "paused": false, "position": 20, "branch": "", "scopes": [],
@@ -84,6 +86,14 @@ class QueueStateTest {
         assertEquals("", first.displayLabel)
         assertNull(first.finishedAt)
         assertNull(first.reviewedAt)
+        assertEquals("muse/muse-coding", first.model)
+        assertEquals("Muse Coding", first.modelLabel)
+        assertTrue(first.startRequested)
+        // A record with no model fields defaults to GLM.
+        val second = s.queued[1]
+        assertEquals("zai/glm-5.3-flash", second.model)
+        assertEquals("GLM-5.3-Flash", second.modelLabel)
+        assertTrue(!second.startRequested)
 
         val running = s.running[0]
         assertEquals("waiting for token reset", running.displayLabel)

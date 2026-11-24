@@ -10,6 +10,23 @@
   fully-pinned card. Same data, actions, and refresh triggers; viewport
   insets and status-bar behavior unchanged.
 
+* Model toggle, Start now, and model label on every card
+<2026-11-23 Mon>
+
+- Queued cards get the web app's model toggle (GLM-5.3-Flash /
+  Muse Coding, POST sessions/<id>/model) and a Start now button
+  (POST sessions/<id>/start, sets start_requested; the daemon
+  launches it next cycle bypassing the GLM target and quota gate).
+  Every card in every section (queued, running, finished,
+  reviewed) shows the session's model as a label badge; a record
+  with no model shows as GLM-5.3-Flash. Model and start_requested
+  survive the cache-first file cache. Unit tests cover parsing
+  and the toggle/start actions; the e2e write-actions scenario
+  covers toggle both ways and Start now against the local API
+  double, in folded and unfolded postures with status bar contrast
+  checks.
+
+
 * Header scrolls away with the content (no fixed overhang)
 <2026-11-23 Sun>
 

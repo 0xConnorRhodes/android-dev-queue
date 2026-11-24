@@ -88,6 +88,8 @@ interface QueueActions {
     fun unreview(id: String)
     fun move(id: String, direction: String)
     fun reorder(order: List<String>)
+    fun setModel(id: String, model: String)
+    fun startNow(id: String)
 }
 
 @Composable
@@ -314,19 +316,35 @@ fun QueueList(
                         }
                     },
                     actions = {
-                        if (s.paused) {
-                            TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
-                        } else {
-                            TextButton(onClick = { actions.pause(s.id) }) { Text("Pause") }
-                        }
-                        IconButton(onClick = { actions.move(s.id, "up") }) {
-                            Icon(Icons.Filled.ArrowUpward, contentDescription = "Move up")
-                        }
-                        IconButton(onClick = { actions.move(s.id, "down") }) {
-                            Icon(Icons.Filled.ArrowDownward, contentDescription = "Move down")
-                        }
-                        TextButton(onClick = { actions.cancel(s.id) }) {
-                            Text("Cancel", color = MaterialTheme.colorScheme.error)
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (s.paused) {
+                                    TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
+                                } else {
+                                    TextButton(onClick = { actions.pause(s.id) }) { Text("Pause") }
+                                }
+                                IconButton(onClick = { actions.move(s.id, "up") }) {
+                                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Move up")
+                                }
+                                IconButton(onClick = { actions.move(s.id, "down") }) {
+                                    Icon(Icons.Filled.ArrowDownward, contentDescription = "Move down")
+                                }
+                                TextButton(onClick = { actions.cancel(s.id) }) {
+                                    Text("Cancel", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (s.model == com.connor.devqueuemanager.data.MUSE_MODEL) {
+                                    TextButton(onClick = { actions.setModel(s.id, com.connor.devqueuemanager.data.GLM_MODEL) }) {
+                                        Text("Use GLM-5.3-Flash")
+                                    }
+                                } else {
+                                    TextButton(onClick = { actions.setModel(s.id, com.connor.devqueuemanager.data.MUSE_MODEL) }) {
+                                        Text("Use Muse Coding")
+                                    }
+                                }
+                                TextButton(onClick = { actions.startNow(s.id) }) { Text("Start now") }
+                            }
                         }
                     },
                 )
@@ -455,6 +473,9 @@ fun SessionCard(
         if (s.external) add("external")
         if (s.paused) add("paused")
         if (s.displayLabel.isNotBlank()) add(s.displayLabel)
+        // The model powering the session, on every card in every section.
+        add(s.modelLabel)
+        if (s.startRequested) add("start requested")
     }
     Card(
         colors = CardDefaults.cardColors(
