@@ -19,7 +19,22 @@ data class Session(
     val displayLabel: String,
     val finishedAt: String?,
     val reviewedAt: String?,
+    val model: String = GLM_MODEL,
+    val modelLabel: String = GLM_LABEL,
+    val startRequested: Boolean = false,
 )
+
+const val GLM_MODEL = "zai/glm-5.3-flash"
+const val GLM_LABEL = "GLM-5.3-Flash"
+const val MUSE_MODEL = "muse/muse-coding"
+const val MUSE_LABEL = "Muse Coding"
+
+/** Display label for a model id; missing is GLM, unknown shows itself. */
+fun modelLabelFor(model: String?): String = when (model) {
+    null, "", GLM_MODEL -> GLM_LABEL
+    MUSE_MODEL -> MUSE_LABEL
+    else -> model
+}
 
 /** GET api/state, everything the web page renders. */
 data class QueueState(
@@ -62,6 +77,10 @@ data class QueueState(
                     displayLabel = s.optString("display_label", ""),
                     finishedAt = s.optString("finished_at", "").takeIf { it.isNotEmpty() && it != "null" },
                     reviewedAt = s.optString("reviewed_at", "").takeIf { it.isNotEmpty() && it != "null" },
+                    model = s.optString("model", "").takeIf { it.isNotEmpty() && it != "null" } ?: GLM_MODEL,
+                    modelLabel = s.optString("model_label", "").takeIf { it.isNotEmpty() && it != "null" }
+                        ?: modelLabelFor(s.optString("model", "")),
+                    startRequested = s.optBoolean("start_requested", false),
                 )
             }
         }

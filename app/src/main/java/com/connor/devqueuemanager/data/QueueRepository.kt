@@ -187,7 +187,10 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
             append("\"display_section\":").append(JSONObject.quote(s.displaySection)).append(',')
             append("\"display_label\":").append(JSONObject.quote(s.displayLabel)).append(',')
             append("\"finished_at\":").append(s.finishedAt?.let { JSONObject.quote(it) } ?: "null").append(',')
-            append("\"reviewed_at\":").append(s.reviewedAt?.let { JSONObject.quote(it) } ?: "null")
+            append("\"reviewed_at\":").append(s.reviewedAt?.let { JSONObject.quote(it) } ?: "null").append(',')
+            append("\"model\":").append(JSONObject.quote(s.model)).append(',')
+            append("\"model_label\":").append(JSONObject.quote(s.modelLabel)).append(',')
+            append("\"start_requested\":").append(s.startRequested)
             append('}')
         }
     }
@@ -215,6 +218,8 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     fun cancel(id: String) = act { api.sessionAction(id, "cancel") }
     fun review(id: String) = act { api.sessionAction(id, "review") }
     fun unreview(id: String) = act { api.sessionAction(id, "unreview") }
+    fun setModel(id: String, model: String) = act { api.setModel(id, model) }
+    fun startNow(id: String) = act { api.sessionAction(id, "start") }
     fun move(id: String, direction: String) = act { api.move(id, direction) }
     fun reorder(order: List<String>) = act { api.reorder(order) }
 }
