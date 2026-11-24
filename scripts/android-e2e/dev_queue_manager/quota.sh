@@ -2,8 +2,7 @@
 # dev_queue_manager GLM quota display, against the LOCAL quota double (the
 # real api.z.ai endpoint is never called from e2e):
 #
-#   leg 1: seeded 35% used -> "GLM tokens: 35% used" at the top of the
-#          scrolling list.
+#   leg 1: seeded 35% used -> "GLM tokens: 35% used" in the pinned bar.
 #   leg 2: seeded 100% used with nextResetTime -> "100% used" plus the reset
 #          time rendered in America/Chicago, server format.
 #   leg 3: missing 5-hour row (weekly only) -> raw error in the token area,
@@ -101,10 +100,11 @@ e2e_assert_text "E2E Quota Running $RUN_ID"
 e2e_screenshot 22-quota-error
 e2e_assert_status_bar_legible "$E2E_OUT/22-quota-error.png" quota-error
 
-# --- leg 4: the header SCROLLS AWAY with the content --------------------------
-# (added sessions make the list scrollable; scrolling down must take the
-# GLM gauge, target/daemon controls and banner off the dump, no fixed
-# overhang, and scrolling back must return them, with Refresh still live.)
+# --- leg 4: controls scroll away; the token bar stays pinned -------------------
+# (added sessions make the list scrollable; scrolling deep must take the
+# reset banner and target/daemon controls off the dump while the slim
+# GLM token bar stays pinned at the top; scrolling back returns the
+# controls and Refresh still fires.)
 DQ_SEED "$(python3 - "$RUN_ID" <<PY
 import json, sys
 run = sys.argv[1]
@@ -132,30 +132,36 @@ adb_e shell input keyevent KEYCODE_HOME; sleep 2
 e2e_launch "$PKG"; sleep 3
 PID2=$(adb_e shell pidof "$PKG" | tr -d '[:space:]')
 [ -n "$PID2" ] && [ "$PID1" = "$PID2" ] || { echo "e2e: warm relaunch check failed ($PID1 -> $PID2)" >&2; exit 1; }
-# Scroll deep: the header must leave the dump entirely (no fixed overhang).
+# Scroll deep: the reset banner and controls must leave the dump entirely
+# (they scroll away with the content) while the slim pinned token bar
+# stays at the top.
 e2e_scroll_to_text "E2E Quota Fill 8 $RUN_ID" 15
 e2e_assert_text "E2E Quota Fill 8 $RUN_ID"
-for gone in "GLM tokens:" "Target active sessions:" "Daemon:"; do
+for gone in "Target active sessions:" "Daemon:"; do
     if e2e_text_on_screen "$gone"; then
-        echo "e2e: '$gone' still visible after scrolling down, header did not scroll away" >&2
+        echo "e2e: '$gone' still visible after scrolling down, controls did not scroll away" >&2
         exit 1
     fi
 done
-e2e_screenshot 24-header-scrolled-away
-e2e_assert_status_bar_legible "$E2E_OUT/24-header-scrolled-away.png" header-gone
-# scroll back to the top: header returns, controls still live. Finger-down
-# swipes walk the list to the top (big jumps; extra swipes at the top just
-# rubber-band harmlessly) until the gauge is in the dump.
-for attempt in 1 2 3 4 5; do
+e2e_assert_text "GLM tokens: 100% used"
+e2e_screenshot 24-bar-pinned-list-scrolled
+e2e_assert_status_bar_legible "$E2E_OUT/24-bar-pinned-list-scrolled.png" bar-pinned
+# Scroll back: the controls return; the pinned bar was there throughout.
+for attempt in 1 2 3; do
     for i in 1 2 3 4; do
-        e2e_text_on_screen "GLM tokens:" && break 2
-        adb_e shell input swipe 90 600 90 1500 250
+        e2e_text_on_screen "Target active sessions:" && break 2
+        adb_e shell input swipe 540 600 540 1500 250
         sleep 0.6
     done
     sleep 1
 done
-e2e_wait_text "GLM tokens:" 15
-e2e_assert_text "Target active sessions:"
+e2e_wait_text "Target active sessions:" 15
+e2e_assert_text "Daemon:"
+e2e_tap_text "Refresh"
+sleep 3
+e2e_wait_text "GLM tokens: 100% used" 20
+e2e_screenshot 25-header-back
+e2e_assert_status_bar_legible "$E2E_OUT/25-header-back.png" header-back
 e2e_assert_text "Daemon:"
 e2e_tap_text "Refresh"
 sleep 3

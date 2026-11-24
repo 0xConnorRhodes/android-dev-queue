@@ -10,17 +10,17 @@ the only actor that launches or stops anything.
 
 ## What it shows
 
-- GLM token status at the top of the scrolling list, with the controls
-  right below it: "GLM tokens: N% used" (the API's percentage_used,
-  never inverted) for the 5-hour coding-plan
+- GLM token status in a slim pinned bar at the very top (always visible):
+  "GLM tokens: N% used" (the API's percentage_used, never inverted) for
+  the 5-hour coding-plan
   window (from Z.ai's undocumented quota monitor, fetched once per refresh
   trigger, never a timer). At 100% used it also shows the reset time in
   America/Chicago, the web app's format. Quota failures show raw in the
   token area only, keep the last cached figure, and never blank the queue.
   The key is user-entered in the app's settings, sent RAW in the Authorization header
-  (not Bearer); redirects disabled. The whole header block (token gauge,
-  reset banner, target/daemon controls) scrolls away with the content -
-  it is not a fixed overhang.
+  (not Bearer); redirects disabled. Only the slim token bar is pinned -
+  the rest of the header (reset banner, target/daemon controls) scrolls
+  away with the content and returns at the top.
 - Token reset banner when any running session is waiting for the reset.
 - Target active sessions (0..10) with Set, daemon enabled/disabled with a
   toggle, manual Refresh.

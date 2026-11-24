@@ -115,12 +115,11 @@ fun QueueScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-        // GLM token status stays above the spinner / failure message in
-        // the no-list states; in the Ready state it is the first item of
-        // the scrolling list itself (it scrolls away with the content).
-        if (ui is QueueUiState.Loading || ui is QueueUiState.Failed) {
-            GlmTokenArea(quota)
-        }
+        // Slim pinned bar: the GLM token readout is the one always-visible
+        // element (above the spinner/failure message too). Everything else
+        // in the header, reset banner and controls, lives inside the
+        // scrolling list and scrolls away with the content.
+        GlmTokenBar(quota)
         when (val s = ui) {
             is QueueUiState.Loading ->
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -151,42 +150,43 @@ fun QueueScreen(
     }
 }
 
-/** GLM coding-plan tokens for the 5-hour window: "GLM tokens: N% used"
- *  (the API's percentage_used, as-is), with the reset time (America/Chicago,
- *  the web app's format) when the window is fully used. Quota failures show
- *  raw here only and never touch the queue sections; the last cached figure
- *  stays on screen. */
+/** Slim pinned bar with the GLM coding-plan token readout: "GLM tokens:
+ *  N% used" (the API's percentage_used, as-is), plus the reset time
+ *  (America/Chicago, the web app's format) when the window is fully used.
+ *  Quota failures show raw here only and never touch the queue sections;
+ *  the last cached figure stays on screen. Deliberately thin, it stays
+ *  pinned above the scrolling list in every state. */
 @Composable
-private fun GlmTokenArea(quota: QuotaUiState) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
+private fun GlmTokenBar(quota: QuotaUiState) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(8.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
             if (quota.used != null) {
                 Text(
                     "GLM tokens: ${quota.used}% used",
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             } else {
                 Text(
                     "GLM tokens: -",
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (quota.used != null && quota.used >= 100 && quota.resetText != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(quota.resetText, fontSize = 13.sp)
+                Text(quota.resetText, fontSize = 12.sp, lineHeight = 15.sp)
             }
             quota.error?.let { err ->
-                Spacer(Modifier.height(4.dp))
                 Text(
                     err,
                     color = MaterialTheme.colorScheme.error,
                     fontSize = 12.sp,
+                    lineHeight = 15.sp,
                 )
             }
         }
@@ -236,9 +236,9 @@ fun QueueList(
         contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // The whole header block is INSIDE the list: it scrolls away with
-        // the content (no fixed overhang), and comes back at the top.
-        item(key = "glm") { GlmTokenArea(quota) }
+        // The header block (reset banner + controls) is INSIDE the list:
+        // it scrolls away with the content and comes back at the top. Only
+        // the slim GLM token bar above the list stays pinned.
         state.tokenReset?.let { reset ->
             item(key = "token-reset") { TokenResetBanner(reset) }
         }
