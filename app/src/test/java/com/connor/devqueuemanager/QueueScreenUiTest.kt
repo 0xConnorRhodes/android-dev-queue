@@ -274,6 +274,28 @@ class QueueScreenUiTest {
     }
 
     @Test
+    fun runningCardHasParkButton() {
+        val actions = setContent(QueueUiState.Ready(state(running = listOf(
+            session("r", "Running one", section = "running"),
+        ))))
+        scrollTo("Running one")
+        rule.onNodeWithText("Park").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("park:r"), actions.calls)
+    }
+
+    @Test
+    fun resumingParkedCardShowsNoResumeButton() {
+        setContent(QueueUiState.Ready(state(queued = listOf(
+            session("p", "Resuming one", paused = false, parked = true,
+                label = "Resuming"),
+        ))))
+        scrollTo("Resuming one")
+        assertTrue(exists("Parked"))
+        assertTrue(!exists("Resume"))
+    }
+
+    @Test
     fun finishedCardHasParkButton() {
         val actions = setContent(QueueUiState.Ready(state(finished = listOf(
             session("f", "Done one", section = "finished",

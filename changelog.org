@@ -1,3 +1,13 @@
+* Park running sessions; resume from parked no longer errors
+<2026-11-25 Tue>
+
+- Running cards get a Park button: parking a running session
+  returns it to the queue as queued + paused + parked and the
+  daemon stops its run. A parked card whose resume is already
+  in flight shows the Parked badge with no Resume button (it
+  reads Resuming server-side), and a repeat resume is a no-op
+  success instead of the HTTP 409 toast shown on 2026-11-25.
+
 * Park a session; parked cards in the queue with Resume
 <2026-11-25 Tue>
 

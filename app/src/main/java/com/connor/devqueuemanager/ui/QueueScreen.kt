@@ -320,7 +320,9 @@ fun QueueList(
                     },
                     actions = {
                         if (s.parked) {
-                            TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
+                            if (s.paused) {
+                                TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
+                            }
                         } else {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -355,7 +357,13 @@ fun QueueList(
             item(key = "running-empty") { EmptyText("Nothing running.") }
         } else {
             items(state.running, key = { "run-${it.id}" }) { s ->
-                SessionCard(s, dimmed = false)
+                SessionCard(
+                    s,
+                    dimmed = false,
+                    actions = {
+                        TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
+                    },
+                )
             }
         }
 
