@@ -181,7 +181,9 @@ e2e_wait_text "Queue is empty." 15
 e2e_assert_text "Nothing running."
 e2e_assert_text "Nothing finished."
 e2e_assert_text "disabled"
-if e2e_text_on_screen "Reviewed"; then
+# The header note mentions the word Reviewed, so probe the heading's
+# chevron content-desc instead of the title text.
+if e2e_text_on_screen "Collapse Reviewed" || e2e_text_on_screen "Expand Reviewed"; then
     echo "e2e: reviewed section rendered while empty (web hides it)" >&2
     exit 1
 fi
