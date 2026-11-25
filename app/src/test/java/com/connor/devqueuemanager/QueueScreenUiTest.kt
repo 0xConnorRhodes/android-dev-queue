@@ -135,10 +135,43 @@ class QueueScreenUiTest {
         scrollTo("Gamma done")
         assertTrue(exists("Finished"))
         assertTrue(exists("completed 2026-11-24T10:00:00Z"))
-        scrollTo("Reviewed (1)")
-        assertTrue(exists("Reviewed (1)"))
-        // Reviewed entries are collapsed by default: title not composed.
-        assertTrue(!exists("Delta checked"))
+        scrollTo("Reviewed")
+        assertTrue(exists("Reviewed"))
+        assertTrue(exists("(1)"))
+        // Every section starts expanded on a cold start, reviewed included.
+        scrollTo("Delta checked")
+        assertTrue(exists("Delta checked"))
+    }
+
+    @Test
+    fun sectionsFoldAndUnfoldFromHeading() {
+        setContent(QueueUiState.Ready(state(
+            queued = listOf(session("q1", "Alpha task")),
+            running = listOf(session("r1", "Beta work", section = "running")),
+        )))
+        // Fold Queued by tapping its heading: sessions hide, the heading
+        // and its count stay.
+        scrollTo("Queued")
+        rule.onNodeWithTag("section-header-Queued").performClick()
+        rule.waitForIdle()
+        assertTrue(exists("Queued"))
+        assertTrue(exists("(1)"))
+        assertTrue(!exists("Alpha task"))
+        // Tap again: sessions return.
+        rule.onNodeWithTag("section-header-Queued").performClick()
+        rule.waitForIdle()
+        scrollTo("Alpha task")
+        assertTrue(exists("Alpha task"))
+        // Same for Running.
+        scrollTo("Running")
+        rule.onNodeWithTag("section-header-Running").performClick()
+        rule.waitForIdle()
+        assertTrue(exists("Running"))
+        assertTrue(!exists("Beta work"))
+        rule.onNodeWithTag("section-header-Running").performClick()
+        rule.waitForIdle()
+        scrollTo("Beta work")
+        assertTrue(exists("Beta work"))
     }
 
     @Test
@@ -151,7 +184,7 @@ class QueueScreenUiTest {
         scrollTo("Nothing finished.")
         assertTrue(exists("Nothing finished."))
         // No reviewed section at all when empty.
-        assertTrue(!exists("Reviewed (0)"))
+        assertTrue(!exists("Reviewed"))
     }
 
     @Test
@@ -320,13 +353,22 @@ class QueueScreenUiTest {
     }
 
     @Test
-    fun reviewedExpandsAndUnreviews() {
+    fun reviewedFoldsUnfoldsAndUnreviews() {
         val actions = setContent(QueueUiState.Ready(state(
             reviewed = listOf(session("v1", "Checked thing", section = "finished")),
         )))
-        scrollTo("Reviewed (1)").performClick() // expand
+        // Starts expanded: the card is there without any tap.
+        scrollTo("Checked thing")
+        assertTrue(exists("Checked thing"))
+        // Fold from the heading: card hides, heading + count stay.
+        scrollTo("Reviewed")
+        rule.onNodeWithTag("section-header-Reviewed").performClick()
         rule.waitForIdle()
-        // The expanded card lands below the viewport, scroll first.
+        assertTrue(exists("Reviewed"))
+        assertTrue(!exists("Checked thing"))
+        // Unfold again, then unreview.
+        rule.onNodeWithTag("section-header-Reviewed").performClick()
+        rule.waitForIdle()
         scrollTo("Unreview")
         assertTrue(exists("Checked thing"))
         rule.onNodeWithText("Unreview").performClick()

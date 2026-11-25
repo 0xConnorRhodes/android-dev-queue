@@ -1,6 +1,7 @@
 package com.connor.devqueuemanager.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,8 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -224,7 +225,15 @@ fun QueueList(
     // The queued order lives locally while a drag is in flight; a fresh
     // server state replaces it wholesale.
     var queued by remember(state.queued) { mutableStateOf(state.queued) }
-    var reviewedOpen by rememberSaveable { mutableStateOf(false) }
+    // Fold state: expanded by default, in rememberSaveable so it survives
+    // activity recreation (fold/unfold, theme flip) and leaving/returning
+    // to the screen in the same process. It is never written to disk
+    // storage, and a cold start (force-stop / fresh launch with no saved
+    // instance state) starts every section expanded again.
+    var queuedOpen by rememberSaveable { mutableStateOf(true) }
+    var runningOpen by rememberSaveable { mutableStateOf(true) }
+    var finishedOpen by rememberSaveable { mutableStateOf(true) }
+    var reviewedOpen by rememberSaveable { mutableStateOf(true) }
 
     // Drag-to-reorder state, shared across queued items (hoisted: state must
     // not be created inside the LazyListScope builder).
@@ -266,8 +275,10 @@ fun QueueList(
             )
         }
 
-        sectionHeader("Queued")
-        if (queued.isEmpty()) {
+        sectionHeader("Queued", queued.size, queuedOpen) { queuedOpen = !queuedOpen }
+        if (!queuedOpen) {
+            // Folded: heading row above stays visible with its count.
+        } else if (queued.isEmpty()) {
             item(key = "queued-empty") { EmptyText("Queue is empty.") }
         } else {
             items(queued, key = { "q-${it.id}" }) { s ->
@@ -348,8 +359,9 @@ fun QueueList(
             }
         }
 
-        sectionHeader("Running")
-        if (state.running.isEmpty()) {
+        sectionHeader("Running", state.running.size, runningOpen) { runningOpen = !runningOpen }
+        if (!runningOpen) {
+        } else if (state.running.isEmpty()) {
             item(key = "running-empty") { EmptyText("Nothing running.") }
         } else {
             items(state.running, key = { "run-${it.id}" }) { s ->
@@ -363,8 +375,9 @@ fun QueueList(
             }
         }
 
-        sectionHeader("Finished")
-        if (state.finished.isEmpty()) {
+        sectionHeader("Finished", state.finished.size, finishedOpen) { finishedOpen = !finishedOpen }
+        if (!finishedOpen) {
+        } else if (state.finished.isEmpty()) {
             item(key = "finished-empty") { EmptyText("Nothing finished.") }
         } else {
             items(state.finished, key = { "fin-${it.id}" }) { s ->
@@ -379,17 +392,7 @@ fun QueueList(
         }
 
         if (state.reviewed.isNotEmpty()) {
-            item(key = "reviewed-header") {
-                TextButton(onClick = { reviewedOpen = !reviewedOpen }) {
-                    Text("Reviewed (${state.reviewed.size})", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Icon(
-                        if (reviewedOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = if (reviewedOpen) "Collapse reviewed"
-                        else "Expand reviewed",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            sectionHeader("Reviewed", state.reviewed.size, reviewedOpen) { reviewedOpen = !reviewedOpen }
             if (reviewedOpen) {
                 items(state.reviewed, key = { "rev-${it.id}" }) { s ->
                     SessionCard(
@@ -405,11 +408,39 @@ fun QueueList(
     }
 }
 
-private fun LazyListScope.sectionHeader(title: String) {
+private fun LazyListScope.sectionHeader(
+    title: String,
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
     item(key = "section-$title") {
         Column(Modifier.animateItem()) {
             Spacer(Modifier.height(10.dp))
-            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            // The whole heading row is the tap target: one tap folds or
+            // unfolds the section. Chevron points down when open,
+            // sideways when folded. Count stays visible while folded.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .testTag("section-header-$title")
+                    .padding(vertical = 4.dp),
+            ) {
+                Icon(
+                    if (expanded) Icons.Filled.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                )
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "($count)",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Spacer(Modifier.height(2.dp))
         }

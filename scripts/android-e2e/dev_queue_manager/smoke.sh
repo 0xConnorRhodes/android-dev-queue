@@ -101,16 +101,21 @@ e2e_assert_text "E2E Running Probe $RUN_ID"
 e2e_scroll_to_text "E2E Finished Probe $RUN_ID" 12
 e2e_scroll_to_text "completed 2026-11-24T10:00:00Z" 12
 e2e_scroll_to_text "Mark reviewed" 12
-if e2e_text_on_screen "Unreview"; then
-    echo "e2e: Unreview visible while reviewed section collapsed" >&2
-    exit 1
-fi
-e2e_scroll_to_text "Reviewed (1)" 12
+e2e_scroll_to_text "Reviewed" 12
+e2e_assert_text "(1)"
+# Reviewed starts expanded like every section: its probe is reachable
+# without any tap.
+e2e_scroll_to_text "E2E Reviewed Probe $RUN_ID" 12
+e2e_scroll_to_text "Unreview" 12
 e2e_screenshot 01-full-queue
 e2e_assert_status_bar_legible "$E2E_OUT/01-full-queue.png" full-queue
 
-# --- expand reviewed, assert + unreview button -------------------------------
-e2e_tap_text "Reviewed (1)"
+# --- fold reviewed from its heading, unfold again ----------------------------
+e2e_scroll_to_text "Reviewed" 12
+e2e_tap_text "Reviewed"
+e2e_wait_gone "E2E Reviewed Probe $RUN_ID" 10
+e2e_assert_text "Reviewed"
+e2e_tap_text "Reviewed"
 e2e_scroll_to_text "E2E Reviewed Probe $RUN_ID" 15
 e2e_scroll_to_text "Unreview" 12
 e2e_scroll_to_text "E2E Reviewed Probe $RUN_ID" 8
@@ -124,7 +129,7 @@ e2e_assert_status_bar_legible "$E2E_OUT/02-reviewed-expanded.png" reviewed
 FOLD_DISPLAYS=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -c "^Display ")
 STATE=$(adb_e shell cmd device_state print-state 2>/dev/null | tr -dc '0-9')
 if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
-    e2e_tap_text "Reviewed (1)"   # collapse again for the top screenshot
+    e2e_tap_text "Reviewed"   # collapse again for the top screenshot
     sleep 1
     for cycle in 1 2 3 4; do
         if [ $((cycle % 2)) -eq 1 ]; then adb_e emu fold; else adb_e emu unfold; fi
@@ -176,7 +181,7 @@ e2e_wait_text "Queue is empty." 15
 e2e_assert_text "Nothing running."
 e2e_assert_text "Nothing finished."
 e2e_assert_text "disabled"
-if e2e_text_on_screen "Reviewed ("; then
+if e2e_text_on_screen "Reviewed"; then
     echo "e2e: reviewed section rendered while empty (web hides it)" >&2
     exit 1
 fi
