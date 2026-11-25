@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # dev_queue_manager write actions end-to-end against the local API double:
-# pause, move (button + drag-to-reorder), cancel, daemon toggle, review,
+# park/resume, move (button + drag-to-reorder), cancel, daemon toggle, review,
 # unreview, target set. Every action is asserted twice: the server state
 # (GET /__state) AND the UI after the app's post-action reload.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
@@ -89,14 +89,19 @@ sleep 3
 e2e_screenshot 09-model-start
 e2e_assert_status_bar_legible "$E2E_OUT/09-model-start.png" model-start
 
-# --- WRITE: pause the first queued card --------------------------------------
-e2e_tap_text "Pause"
-e2e_wait_text "Resume" 15                 # q1's button flips after reload
-[ "$(DQ_SESSION "q1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["paused"])')" = "True" ] \
-    || { echo "e2e: server did not pause q1" >&2; exit 1; }
-e2e_assert_text "paused"                  # badge on the dimmed card
-e2e_screenshot 10-paused
-e2e_assert_status_bar_legible "$E2E_OUT/10-paused.png" paused
+# --- WRITE: park the first queued card, then resume it -----------------------
+# (Park is the only hold since 2026-11-25; Pause was folded into it.)
+e2e_tap_text "Park"
+e2e_wait_text "Parked" 15                 # badge after reload
+[ "$(DQ_SESSION "q1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["parked"])')" = "True" ] \
+    || { echo "e2e: server did not park q1" >&2; exit 1; }
+e2e_assert_text "Parked"                  # badge on the parked card
+e2e_screenshot 10-parked
+e2e_assert_status_bar_legible "$E2E_OUT/10-parked.png" parked
+e2e_tap_text "Resume"
+sleep 3
+[ "$(DQ_SESSION "q1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["parked"])')" = "False" ] \
+    || { echo "e2e: server did not resume q1" >&2; exit 1; }
 
 # --- WRITE: move down (button), first card moves under the second -----------
 e2e_tap_text "Move down"
@@ -232,4 +237,4 @@ REV=$(DQ_SESSION "f1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys
 #  the Set button hits the same repo path as the toggle above.)
 
 DQ_THEME light
-echo "e2e: PASS, pause/move/drag/cancel/toggle/review/unreview all land"
+echo "e2e: PASS, park/resume/move/drag/cancel/toggle/review/unreview all land"
