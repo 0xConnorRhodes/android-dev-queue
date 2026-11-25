@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # dev_queue_manager park-a-running-session end-to-end against the
 # local API double: a RUNNING card carries a Park button; tapping
-# it parks the record (server: queued + paused + parked) and the
-# card re-renders in the queue, dimmed, badged Parked, Resume
-# only. Resume clears paused with NO error shown; the card then
+# it parks the record (server: queued + parked) and the
+# card re-renders in the queue, dimmed, badged Parked, Resume and
+# Start now. Resume unparks with NO error shown; the card then
 # reads Resuming (parked, resume in flight) with no Resume
 # button, and a repeat resume at the API level is a 200 no-op,
 # not the 409 the app toasted on 2026-11-25.
@@ -29,7 +29,7 @@ def s(id, **kw):
 print(json.dumps({
     "target": 3, "enabled": True, "token_reset": None,
     "sessions": [
-        s(f"r1-{run}", title=f"E2E Park-Running {run}", state="running",
+        s(f"r1-{run}", title=f"E2E Park-Running {run}", state="running", thread_id="mcp:fake-1",
           display_section="running", display_label="working"),
     ],
 }))
@@ -54,13 +54,13 @@ e2e_assert_status_bar_legible "$E2E_OUT/01-parked-from-running.png" parked-from-
 # --- resume from the app: no error, card reads Resuming --------------------
 e2e_tap_text "Resume"
 sleep 3
-[ "$(DQ_SESSION "r1-$RUN_ID" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["paused"], d["parked"])')" = "False True" ] \
+[ "$(DQ_SESSION "r1-$RUN_ID" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["parked"], d["resume_requested"])')" = "False True" ] \
     || { echo "e2e: server did not clear paused on resume" >&2; exit 1; }
 if e2e_text_on_screen "HTTP 409"; then
     echo "e2e: resume showed the 409 error toast" >&2; exit 1
 fi
-# Resuming state: the parked badge stays, no Resume button offered.
-e2e_assert_text "Parked"
+# Resuming state: no Resume button offered.
+e2e_assert_text "Resuming"
 if e2e_text_on_screen "Resume"; then
     echo "e2e: Resume button still offered while resume in flight" >&2; exit 1
 fi

@@ -23,33 +23,33 @@ class QueueStateTest {
       "enabled": true,
       "queued": [
         {"id": "s1", "title": "First task", "env": "host-c", "state": "queued",
-         "paused": true, "position": 10, "branch": "t3/feat-a",
+         "parked": true, "position": 10, "branch": "t3/feat-a",
          "scopes": ["app"], "external": false,
          "display_section": "queued", "display_label": "",
          "model": "muse/muse-coding", "model_label": "Muse Coding",
          "start_requested": true,
          "finished_at": null, "reviewed_at": null},
         {"id": "s2", "title": "External probe", "env": "", "state": "queued",
-         "paused": false, "position": 20, "branch": "", "scopes": [],
+         "position": 20, "branch": "", "scopes": [],
          "external": true, "display_section": "queued",
          "display_label": "", "finished_at": null, "reviewed_at": null}
       ],
       "running": [
         {"id": "s3", "title": "Working", "env": "host-c", "state": "running",
-         "paused": false, "position": 0, "branch": "t3/feat-b", "scopes": [],
+         "position": 0, "branch": "t3/feat-b", "scopes": [],
          "external": false, "display_section": "running",
          "display_label": "waiting for token reset",
          "finished_at": null, "reviewed_at": null}
       ],
       "finished": [
         {"id": "s4", "title": "Done", "env": "host-c", "state": "closed",
-         "paused": false, "position": 0, "branch": "t3/feat-c", "scopes": [],
+         "position": 0, "branch": "t3/feat-c", "scopes": [],
          "external": false, "display_section": "finished", "display_label": "",
          "finished_at": "2026-11-24T10:00:00Z", "reviewed_at": null}
       ],
       "reviewed": [
         {"id": "s5", "title": "Checked", "env": "host-c", "state": "closed",
-         "paused": false, "position": 0, "branch": "", "scopes": [],
+         "position": 0, "branch": "", "scopes": [],
          "external": false, "display_section": "finished", "display_label": "",
          "finished_at": "2026-11-23T09:00:00Z",
          "reviewed_at": "2026-11-24T11:00:00Z"}
@@ -78,7 +78,7 @@ class QueueStateTest {
         assertEquals("First task", first.title)
         assertEquals("host-c", first.env)
         assertEquals("queued", first.state)
-        assertTrue(first.paused)
+        assertTrue(first.parked)
         assertEquals("t3/feat-a", first.branch)
         assertEquals(listOf("app"), first.scopes)
         assertTrue(!first.external)
@@ -89,7 +89,6 @@ class QueueStateTest {
         assertEquals("muse/muse-coding", first.model)
         assertEquals("Muse Coding", first.modelLabel)
         assertTrue(first.startRequested)
-        assertTrue(!first.parked)
         // A record with no model fields defaults to GLM.
         val second = s.queued[1]
         assertEquals("zai/glm-5.3-flash", second.model)
@@ -112,7 +111,7 @@ class QueueStateTest {
     fun parkedRecordParses() {
         val s = QueueState.parse("""{"target":3,"enabled":true,
           "queued": [{"id": "p1", "title": "Parked task", "env": "host-c",
-            "state": "queued", "paused": true, "parked": true,
+            "state": "queued", "parked": true,
             "position": 10, "branch": "t3/clock", "scopes": [],
             "external": false, "display_section": "queued",
             "display_label": "Parked", "finished_at": null,
@@ -121,7 +120,7 @@ class QueueStateTest {
           "token_reset": null}""")
         val p = s.queued.single()
         assertTrue(p.parked)
-        assertTrue(p.paused)
+        assertTrue(!p.resumeRequested)
         assertEquals("queued", p.displaySection)
         assertEquals("Parked", p.displayLabel)
     }

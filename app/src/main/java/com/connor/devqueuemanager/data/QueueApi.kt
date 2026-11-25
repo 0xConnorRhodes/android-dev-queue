@@ -50,7 +50,7 @@ class QueueApi(
     }
 
     fun sessionAction(id: String, action: String) {
-        // pause | park | resume | cancel | review | unreview
+        // park | resume | cancel | review | unreview
         call("api/sessions/${Uri.encode(id)}/$action", JSONObject())
     }
 

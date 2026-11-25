@@ -31,16 +31,16 @@ private fun session(
     id: String,
     title: String,
     section: String = "queued",
-    paused: Boolean = false,
     external: Boolean = false,
     label: String = "",
     finishedAt: String? = null,
     model: String = "zai/glm-5.3-flash",
     modelLabel: String = "GLM-5.3-Flash",
     parked: Boolean = false,
+    resumeRequested: Boolean = false,
 ) = Session(
-    id = id, title = title, env = "host-c", state = "queued", paused = paused,
-    parked = parked,
+    id = id, title = title, env = "host-c", state = "queued",
+    parked = parked, resumeRequested = resumeRequested,
     branch = "t3/x", scopes = listOf("apps"), external = external,
     displaySection = section, displayLabel = label, finishedAt = finishedAt,
     reviewedAt = null, model = model, modelLabel = modelLabel,
@@ -69,7 +69,6 @@ class QueueScreenUiTest {
         override fun refresh() { calls.add("refresh") }
         override fun setTarget(target: Int) { calls.add("target:$target") }
         override fun setEnabled(enabled: Boolean) { calls.add("enabled:$enabled") }
-        override fun pause(id: String) { calls.add("pause:$id") }
         override fun park(id: String) { calls.add("park:$id") }
         override fun resume(id: String) { calls.add("resume:$id") }
         override fun cancel(id: String) { calls.add("cancel:$id") }
@@ -190,22 +189,24 @@ class QueueScreenUiTest {
     }
 
     @Test
-    fun queuedButtonsPerPausedState() {
+    fun queuedButtonsPerParkedState() {
         val actions = setContent(QueueUiState.Ready(state(queued = listOf(
-            session("a", "Unpaused one"),
-            session("b", "Paused one", paused = true, external = true,
-                label = "waiting for token reset"),
+            session("a", "Plain one"),
+            session("b", "Parked one", parked = true, external = true,
+                label = "Parked"),
         ))))
-        scrollTo("Paused one")
+        scrollTo("Parked one")
         assertTrue(exists("Resume"))
+        assertTrue(exists("Start now"))
         assertTrue(exists("external"))
-        assertTrue(exists("paused"))
-        assertTrue(exists("waiting for token reset"))
+        assertTrue(exists("Parked"))
+        assertTrue(!exists("Pause"))
+        assertTrue(!exists("Paused"))
 
-        scrollTo("Unpaused one")
-        rule.onNodeWithText("Pause").performClick()
+        scrollTo("Plain one")
+        rule.onNodeWithText("Park").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("pause:a"), actions.calls)
+        assertEquals(listOf("park:a"), actions.calls)
     }
 
     @Test
@@ -259,15 +260,14 @@ class QueueScreenUiTest {
     }
 
     @Test
-    fun parkedCardShowsParkedAndResumeOnly() {
+    fun parkedCardShowsParkedResumeAndStartNow() {
         val actions = setContent(QueueUiState.Ready(state(queued = listOf(
-            session("p", "Parked one", paused = true, parked = true,
+            session("p", "Parked one", parked = true,
                 label = "Parked"),
         ))))
         scrollTo("Parked one")
         assertTrue(exists("Parked"))
-        assertTrue(!exists("Start now"))
-        assertTrue(!exists("Pause"))
+        assertTrue(exists("Start now"))
         rule.onNodeWithText("Resume").performClick()
         rule.waitForIdle()
         assertEquals(listOf("resume:p"), actions.calls)
@@ -287,11 +287,11 @@ class QueueScreenUiTest {
     @Test
     fun resumingParkedCardShowsNoResumeButton() {
         setContent(QueueUiState.Ready(state(queued = listOf(
-            session("p", "Resuming one", paused = false, parked = true,
+            session("p", "Resuming one", resumeRequested = true,
                 label = "Resuming"),
         ))))
         scrollTo("Resuming one")
-        assertTrue(exists("Parked"))
+        assertTrue(exists("Resuming"))
         assertTrue(!exists("Resume"))
     }
 

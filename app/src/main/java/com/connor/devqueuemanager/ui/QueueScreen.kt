@@ -83,7 +83,6 @@ interface QueueActions {
     fun refresh()
     fun setTarget(target: Int)
     fun setEnabled(enabled: Boolean)
-    fun pause(id: String)
     fun park(id: String)
     fun resume(id: String)
     fun cancel(id: String)
@@ -320,17 +319,14 @@ fun QueueList(
                     },
                     actions = {
                         if (s.parked) {
-                            if (s.paused) {
-                                TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
-                            }
+                            TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
+                            TextButton(onClick = { actions.startNow(s.id) }) { Text("Start now") }
+                        } else if (s.resumeRequested) {
+                            // Resuming: no hold actions until daemon runs.
                         } else {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (s.paused) {
-                                    TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
-                                } else {
-                                    TextButton(onClick = { actions.pause(s.id) }) { Text("Pause") }
-                                }
+                                TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
                                 IconButton(onClick = { actions.move(s.id, "up") }) {
                                     Icon(Icons.Filled.ArrowUpward, contentDescription = "Move up")
                                 }
@@ -425,7 +421,7 @@ private fun EmptyText(text: String) {
     Text(text, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** One queued entry: drag-to-reorder (long-press), pause/resume, move
+/** One queued entry: drag-to-reorder (long-press), park/resume, move
  *  up/down, cancel. Local swaps animate the neighbours via [animateItem];
  *  the full new order POSTs once, on drop. */
 @Composable
@@ -463,7 +459,7 @@ private fun LazyItemScope.QueuedCard(
                 )
             },
     ) {
-        SessionCard(s, dimmed = s.paused, dragHandle = true, actions = actions)
+        SessionCard(s, dimmed = s.parked, dragHandle = true, actions = actions)
     }
 }
 
@@ -479,7 +475,6 @@ fun SessionCard(
     val badges = buildList {
         if (s.external) add("external")
         if (s.parked) add("Parked")
-        else if (s.paused) add("paused")
         if (s.displayLabel.isNotBlank() && !(s.parked && s.displayLabel == "Parked")) add(s.displayLabel)
         // The model powering the session, on every card in every section.
         add(s.modelLabel)

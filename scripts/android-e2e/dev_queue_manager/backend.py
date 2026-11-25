@@ -75,25 +75,29 @@ class Backend:
         if doc is None:
             return 404, {"error": "no such session"}
         state = doc["state"]
-        if action == "pause":
-            if state != "queued" or doc["paused"]:
-                return 409, {"error": f"cannot pause a session in state {state}"}
-            doc["paused"] = True
-        elif action == "park":
+        if action == "park":
             if state not in ("running", "failed", "closed",
                              "quota_paused", "queued") or doc.get("parked"):
                 return 409, {"error": f"cannot park a session in state {state}"}
             doc["state"] = "queued"
-            doc["paused"] = True
+            doc["paused"] = False
             doc["parked"] = True
+            doc["resume_requested"] = False
             doc["quota_blocked"] = False
             doc["quota_reset_at"] = None
             doc["display_section"] = "queued"
             doc["display_label"] = "Parked"
         elif action == "resume":
-            if state != "queued" or not (doc["paused"] or doc.get("parked")):
+            if state != "queued" or not (doc.get("parked") or doc.get("resume_requested")):
                 return 409, {"error": f"cannot resume a session in state {state}"}
             doc["paused"] = False
+            doc["parked"] = False
+            if doc.get("thread_id"):
+                doc["resume_requested"] = True
+                doc["display_label"] = "Resuming"
+            else:
+                doc["resume_requested"] = False
+                doc["display_label"] = ""
         elif action == "cancel":
             if state != "queued":
                 return 409, {"error": f"cannot cancel a session in state {state}"}
