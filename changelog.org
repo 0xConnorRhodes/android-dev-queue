@@ -1,3 +1,21 @@
+* Section headings fold and unfold their sections
+<2026-11-25 Tue>
+
+- Every section heading (Queued, Running, Finished, Reviewed)
+  is tappable: one tap on the heading folds its section shut,
+  another unfolds it. The heading row stays visible while
+  folded, with its count, and its chevron points down when
+  open and sideways when folded. Headings now show their
+  count, and Reviewed starts expanded like the other sections
+  (it was collapsed by default before). Fold state is display
+  only: it lives in rememberSaveable, so it survives leaving
+  and returning to the screen and activity recreation in the
+  same process, is never written to disk storage, and a cold
+  start starts every section expanded again. Sessions,
+  refresh, actions, and the pinned GLM token bar are
+  unchanged. Covered by QueueScreenUiTest fold tests and the
+  e2e collapsible scenario (folded and unfolded postures).
+
 * Park is the only hold; Pause is gone
 <2026-11-25 Tue>
 

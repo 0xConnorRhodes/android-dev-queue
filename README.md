@@ -29,8 +29,15 @@ the only actor that launches or stops anything.
   entries are dimmed.
 - Running sessions (informational, the daemon owns them).
 - Finished sessions with "completed <ts>" + Mark reviewed.
-- Reviewed section, collapsed by default and dimmed, with a count in the
-  header; hidden when empty; Unreview per entry.
+- Reviewed section, dimmed, with a count in the header; hidden when
+  empty; Unreview per entry.
+- Every section heading (Queued, Running, Finished, Reviewed) folds
+  and unfolds its section with one tap on the heading itself. The
+  heading stays visible while folded, with its count, and its chevron
+  points down when open and sideways when folded. All sections start
+  expanded on a cold start; fold state is kept while the process
+  lives (leaving and returning to the screen keeps it) and is never
+  persisted to storage. Folding is display only.
 
 Errors are surfaced raw (HTTP code + server `error` text, or the network
 exception message) in a snackbar, no friendly rewriting.

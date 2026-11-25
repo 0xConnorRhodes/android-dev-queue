@@ -4,7 +4,7 @@
 # never the production queue), seeded with a rich queue:
 #   3 queued (one paused + external + scopes), 1 running waiting for the
 #   token reset, 1 finished, 1 reviewed, token banner, target 3, enabled.
-# Asserts every section, badges, the completed line, the reviewed collapse,
+# Asserts every section, badges, the completed line, the reviewed fold,
 # and (second leg) the empty states + disabled daemon on a bare state.
 # Themes: a dark-theme leg relaunches the app in system dark (screenshots +
 # status bar + fold cycles there too), then restores light for the remaining
@@ -190,4 +190,4 @@ fi
 e2e_screenshot 03-empty-state
 e2e_assert_status_bar_legible "$E2E_OUT/03-empty-state.png" empty
 
-echo "e2e: PASS, smoke (sections, badges, reviewed collapse, empty states, postures)"
+echo "e2e: PASS, smoke (sections, badges, reviewed fold, empty states, postures)"
