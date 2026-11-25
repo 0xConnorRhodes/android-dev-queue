@@ -296,15 +296,16 @@ class QueueScreenUiTest {
     }
 
     @Test
-    fun finishedCardHasParkButton() {
-        val actions = setContent(QueueUiState.Ready(state(finished = listOf(
+    fun finishedCardHasNoParkButton() {
+        // A finished session's work is done;
+        // there is nothing to park. Mark reviewed stays.
+        setContent(QueueUiState.Ready(state(finished = listOf(
             session("f", "Done one", section = "finished",
                 finishedAt = "2026-11-24T10:00:00Z"),
         ))))
         scrollTo("Done one")
-        rule.onNodeWithText("Park").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf("park:f"), actions.calls)
+        assertTrue(exists("Mark reviewed"))
+        assertTrue(!exists("Park"))
     }
 
     @Test

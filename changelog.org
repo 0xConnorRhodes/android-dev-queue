@@ -1,3 +1,11 @@
+* No Park button on finished cards
+<2026-11-25 Tue>
+
+- Finished cards no longer offer Park (a finished session's
+  work is done; there is nothing to park), and the backend
+  refuses to park a finished record too. Park remains on
+  running and queued cards.
+
 * Park running sessions; resume from parked no longer errors
 <2026-11-25 Tue>
 

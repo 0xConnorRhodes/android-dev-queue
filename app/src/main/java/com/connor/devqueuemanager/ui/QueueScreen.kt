@@ -377,7 +377,6 @@ fun QueueList(
                     dimmed = false,
                     actions = {
                         TextButton(onClick = { actions.review(s.id) }) { Text("Mark reviewed") }
-                        TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
                     },
                 )
             }
