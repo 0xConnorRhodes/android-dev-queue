@@ -203,8 +203,8 @@ e2e_wait_text "enabled" 15
 # --- WRITE: review a finished entry -> moves into Reviewed ---------------------
 e2e_scroll_to_text "Mark reviewed" 12
 e2e_tap_text "Mark reviewed"
-e2e_wait_text "Reviewed (1)" 15
-e2e_tap_text "Reviewed (1)"
+# Reviewed starts expanded like every section: the moved card is
+# reachable without tapping its heading.
 e2e_scroll_to_text "$TF" 15
 REV=$(DQ_SESSION "f1-$RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["reviewed_at"])')
 [ -n "$REV" ] && [ "$REV" != "None" ] || { echo "e2e: server did not set reviewed_at" >&2; exit 1; }
@@ -215,7 +215,7 @@ e2e_assert_status_bar_legible "$E2E_OUT/13-reviewed.png" reviewed
 e2e_scroll_to_text "Unreview" 12
 e2e_tap_text "Unreview"
 sleep 3
-if e2e_text_on_screen "Reviewed ("; then
+if e2e_text_on_screen "Collapse Reviewed" || e2e_text_on_screen "Expand Reviewed"; then
     echo "e2e: reviewed section still present after unreview" >&2
     exit 1
 fi
