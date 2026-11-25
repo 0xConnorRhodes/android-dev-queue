@@ -84,6 +84,7 @@ interface QueueActions {
     fun setTarget(target: Int)
     fun setEnabled(enabled: Boolean)
     fun pause(id: String)
+    fun park(id: String)
     fun resume(id: String)
     fun cancel(id: String)
     fun review(id: String)
@@ -318,6 +319,9 @@ fun QueueList(
                         }
                     },
                     actions = {
+                        if (s.parked) {
+                            TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
+                        } else {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (s.paused) {
@@ -339,6 +343,7 @@ fun QueueList(
                                 ModelDropdown(s, actions)
                                 TextButton(onClick = { actions.startNow(s.id) }) { Text("Start now") }
                             }
+                        }
                         }
                     },
                 )
@@ -364,6 +369,7 @@ fun QueueList(
                     dimmed = false,
                     actions = {
                         TextButton(onClick = { actions.review(s.id) }) { Text("Mark reviewed") }
+                        TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
                     },
                 )
             }
@@ -465,8 +471,9 @@ fun SessionCard(
 ) {
     val badges = buildList {
         if (s.external) add("external")
-        if (s.paused) add("paused")
-        if (s.displayLabel.isNotBlank()) add(s.displayLabel)
+        if (s.parked) add("Parked")
+        else if (s.paused) add("paused")
+        if (s.displayLabel.isNotBlank() && !(s.parked && s.displayLabel == "Parked")) add(s.displayLabel)
         // The model powering the session, on every card in every section.
         add(s.modelLabel)
         if (s.startRequested) add("start requested")

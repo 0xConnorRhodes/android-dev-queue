@@ -37,8 +37,10 @@ private fun session(
     finishedAt: String? = null,
     model: String = "zai/glm-5.3-flash",
     modelLabel: String = "GLM-5.3-Flash",
+    parked: Boolean = false,
 ) = Session(
     id = id, title = title, env = "host-c", state = "queued", paused = paused,
+    parked = parked,
     branch = "t3/x", scopes = listOf("apps"), external = external,
     displaySection = section, displayLabel = label, finishedAt = finishedAt,
     reviewedAt = null, model = model, modelLabel = modelLabel,
@@ -68,6 +70,7 @@ class QueueScreenUiTest {
         override fun setTarget(target: Int) { calls.add("target:$target") }
         override fun setEnabled(enabled: Boolean) { calls.add("enabled:$enabled") }
         override fun pause(id: String) { calls.add("pause:$id") }
+        override fun park(id: String) { calls.add("park:$id") }
         override fun resume(id: String) { calls.add("resume:$id") }
         override fun cancel(id: String) { calls.add("cancel:$id") }
         override fun review(id: String) { calls.add("review:$id") }
@@ -253,6 +256,33 @@ class QueueScreenUiTest {
         // Running card shows its model as a label.
         scrollTo("Running muse")
         assertTrue(exists("Muse Coding"))
+    }
+
+    @Test
+    fun parkedCardShowsParkedAndResumeOnly() {
+        val actions = setContent(QueueUiState.Ready(state(queued = listOf(
+            session("p", "Parked one", paused = true, parked = true,
+                label = "Parked"),
+        ))))
+        scrollTo("Parked one")
+        assertTrue(exists("Parked"))
+        assertTrue(!exists("Start now"))
+        assertTrue(!exists("Pause"))
+        rule.onNodeWithText("Resume").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("resume:p"), actions.calls)
+    }
+
+    @Test
+    fun finishedCardHasParkButton() {
+        val actions = setContent(QueueUiState.Ready(state(finished = listOf(
+            session("f", "Done one", section = "finished",
+                finishedAt = "2026-11-24T10:00:00Z"),
+        ))))
+        scrollTo("Done one")
+        rule.onNodeWithText("Park").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("park:f"), actions.calls)
     }
 
     @Test

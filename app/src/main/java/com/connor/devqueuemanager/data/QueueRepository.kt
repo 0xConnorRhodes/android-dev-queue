@@ -181,6 +181,7 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
             append("\"env\":").append(JSONObject.quote(s.env)).append(',')
             append("\"state\":").append(JSONObject.quote(s.state)).append(',')
             append("\"paused\":").append(s.paused).append(',')
+            append("\"parked\":").append(s.parked).append(',')
             append("\"branch\":").append(JSONObject.quote(s.branch)).append(',')
             append("\"scopes\":").append(s.scopes.joinToString(",", "[", "]") { JSONObject.quote(it) }).append(',')
             append("\"external\":").append(s.external).append(',')
@@ -214,6 +215,7 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     fun setTarget(target: Int) = act { api.setConfig(target = target) }
     fun setEnabled(enabled: Boolean) = act { api.setConfig(enabled = enabled) }
     fun pause(id: String) = act { api.sessionAction(id, "pause") }
+    fun park(id: String) = act { api.sessionAction(id, "park") }
     fun resume(id: String) = act { api.sessionAction(id, "resume") }
     fun cancel(id: String) = act { api.sessionAction(id, "cancel") }
     fun review(id: String) = act { api.sessionAction(id, "review") }

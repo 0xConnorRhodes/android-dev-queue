@@ -79,6 +79,17 @@ class Backend:
             if state != "queued" or doc["paused"]:
                 return 409, {"error": f"cannot pause a session in state {state}"}
             doc["paused"] = True
+        elif action == "park":
+            if state not in ("finished", "failed", "closed",
+                             "quota_paused", "queued") or doc.get("parked"):
+                return 409, {"error": f"cannot park a session in state {state}"}
+            doc["state"] = "queued"
+            doc["paused"] = True
+            doc["parked"] = True
+            doc["quota_blocked"] = False
+            doc["quota_reset_at"] = None
+            doc["display_section"] = "queued"
+            doc["display_label"] = "Parked"
         elif action == "resume":
             if state != "queued" or not doc["paused"]:
                 return 409, {"error": f"cannot resume a session in state {state}"}

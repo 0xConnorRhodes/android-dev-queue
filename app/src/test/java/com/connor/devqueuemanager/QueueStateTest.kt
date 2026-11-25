@@ -89,6 +89,7 @@ class QueueStateTest {
         assertEquals("muse/muse-coding", first.model)
         assertEquals("Muse Coding", first.modelLabel)
         assertTrue(first.startRequested)
+        assertTrue(!first.parked)
         // A record with no model fields defaults to GLM.
         val second = s.queued[1]
         assertEquals("zai/glm-5.3-flash", second.model)
@@ -105,6 +106,24 @@ class QueueStateTest {
 
         val rev = s.reviewed[0]
         assertEquals("2026-11-24T11:00:00Z", rev.reviewedAt)
+    }
+
+    @Test
+    fun parkedRecordParses() {
+        val s = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [{"id": "p1", "title": "Parked task", "env": "host-c",
+            "state": "queued", "paused": true, "parked": true,
+            "position": 10, "branch": "t3/clock", "scopes": [],
+            "external": false, "display_section": "queued",
+            "display_label": "Parked", "finished_at": null,
+            "reviewed_at": null}],
+          "running": [], "finished": [], "reviewed": [],
+          "token_reset": null}""")
+        val p = s.queued.single()
+        assertTrue(p.parked)
+        assertTrue(p.paused)
+        assertEquals("queued", p.displaySection)
+        assertEquals("Parked", p.displayLabel)
     }
 
     @Test

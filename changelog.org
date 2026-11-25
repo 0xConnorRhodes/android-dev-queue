@@ -1,3 +1,13 @@
+* Park a session; parked cards in the queue with Resume
+<2026-11-25 Tue>
+
+- Finished cards get a Park button (POST sessions/<id>/park): the
+  session returns to the queue as queued + paused + parked. Parked
+  cards render in the queue section, dimmed, badged Parked, with a
+  Resume action only. Resume clears paused; the daemon then
+  resumes the session's existing thread. The record's parked flag
+  is parsed and cached alongside paused.
+
 * Model dropdown replaces the model toggle
 <2026-11-24 Tue>
 
