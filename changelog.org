@@ -1,3 +1,16 @@
+* Long-press a session row copies its name
+<2026-11-26 Thu>
+
+- Long-pressing any session row (Queued, Running, Finished,
+  Reviewed) copies that session's name, exactly as displayed,
+  to the clipboard, with a short "Session name copied" toast.
+  A normal tap is unchanged. Queued rows keep drag-to-reorder:
+  the copy fires when the long-press drag starts. Covered by
+  the QueueScreenUiTest long-press test and the e2e
+  long-press-copy scenario (clipboard read back by pasting it
+  into the Settings search field and requiring exact equality,
+  in unfolded and folded postures).
+
 * Section headings fold and unfold their sections
 <2026-11-25 Tue>
 
