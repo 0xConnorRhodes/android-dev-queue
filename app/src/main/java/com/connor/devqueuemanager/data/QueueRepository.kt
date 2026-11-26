@@ -58,16 +58,30 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     private val quotaCacheFile = File(cacheDir, "quota.json")
     private val quotaApi = QuotaApi()
 
-    private val _ui = MutableStateFlow<QueueUiState>(initialState())
+    // Cache loads run on the IO scope, never synchronously in the
+    // constructor (cold-start gardening): the UI starts
+    // at Loading / no quota figure and the cached values land a moment
+    // later, still ahead of any network answer. The guards keep a faster
+    // refresh from being overwritten by the cache landing after it.
+    private val _ui = MutableStateFlow<QueueUiState>(QueueUiState.Loading)
     val ui: StateFlow<QueueUiState> = _ui.asStateFlow()
 
-    private val _quota = MutableStateFlow(initialQuota())
+    private val _quota = MutableStateFlow(QuotaUiState())
     val quota: StateFlow<QuotaUiState> = _quota.asStateFlow()
 
     /** Raw error messages (API codes + server text, network exceptions) -
      *  the snackbar text. Not sanitized anywhere. */
     private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val errors: SharedFlow<String> = _errors.asSharedFlow()
+
+    init {
+        scope.launch {
+            val cached = initialState()
+            if (_ui.value is QueueUiState.Loading) _ui.value = cached
+            val cachedQuota = initialQuota()
+            if (_quota.value == QuotaUiState()) _quota.value = cachedQuota
+        }
+    }
 
     private fun initialState(): QueueUiState = try {
         QueueUiState.Ready(QueueState.parse(cacheFile.readText()))
