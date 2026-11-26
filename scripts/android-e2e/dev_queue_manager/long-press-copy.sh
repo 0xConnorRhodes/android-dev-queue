@@ -69,7 +69,7 @@ assert_clipboard() { # EXPECTED
 import os, re, sys
 xml = sys.stdin.read()
 expected = os.environ["E2E_EXPECTED"]
-texts = re.findall(r"text=\"([^\"]*)\"", xml) + re.findall(r"text='([^']*)'", xml)
+texts = re.findall(r"text=\"([^\"]*)\"", xml)
 sys.exit(0 if expected in texts else 1)
 '; then ok=0; break; fi
     done
