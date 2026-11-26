@@ -51,19 +51,52 @@ DQ_SEED "$SEED"
 DQ_LAUNCH
 e2e_wait_text "E2E Copy Queue $RUN_ID" 15
 
+# Center of the node with the given resource-id in a dump on stdin.
+node_center_by_id() { # RESOURCE-ID
+    python3 -c '
+import re, sys
+xml = sys.stdin.read()
+rid = sys.argv[1]
+for node in re.finditer(r"<node [^>]*>", xml):
+    tag = node.group(0)
+    if rid not in tag:
+        continue
+    bm = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
+    if bm:
+        x1, y1, x2, y2 = map(int, bm.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        sys.exit(0)
+sys.exit(1)
+' "$1"
+}
+
 # Read the clipboard back by pasting it into the Settings search field
 # and requiring a node whose text equals EXPECTED exactly (the field's
 # own text; the "No results for ..." line is a different node and does
-# not satisfy the exact match). Leaves Settings force-stopped (so the
-# next check starts with an empty field) and returns to the app.
+# not satisfy the exact match). Settings intelligence persists its last
+# search query across force-stop, so the field is cleared explicitly
+# before pasting and again on the way out; returns to the app.
 assert_clipboard() { # EXPECTED
-    local expected="$1" i ok=1
+    local expected="$1" i ok=1 dump center x y
     adb_e shell am start -a android.settings.SETTINGS >/dev/null 2>&1
     sleep 2
-    e2e_tap_text "Search settings"
-    sleep 2
+    dump=$(e2e_dump)
+    if printf '%s' "$dump" | grep -q "open_search_view_edit_text"; then
+        # Search already open with a previous query: clear the field.
+        center=$(printf '%s' "$dump" | node_center_by_id "open_search_view_edit_text")
+        read -r x y <<< "$center"
+        adb_e shell input tap "$x" "$y"
+        sleep 1
+        adb_e shell input keycombination CTRL_LEFT A
+        adb_e shell input keyevent DEL
+        sleep 1
+    else
+        e2e_wait_text "Search settings" 20
+        e2e_tap_text "Search settings"
+        sleep 2
+    fi
     adb_e shell input keycombination CTRL_LEFT V
-    for i in 1 2 3 4 5; do
+    for i in $(seq 1 10); do
         sleep 1
         if e2e_dump | E2E_EXPECTED="$expected" python3 -c '
 import os, re, sys
@@ -73,7 +106,9 @@ texts = re.findall(r"text=\"([^\"]*)\"", xml)
 sys.exit(0 if expected in texts else 1)
 '; then ok=0; break; fi
     done
-    adb_e shell am force-stop com.android.settings >/dev/null 2>&1 || true
+    # Leave the search field empty for the next check.
+    adb_e shell input keycombination CTRL_LEFT A >/dev/null 2>&1 || true
+    adb_e shell input keyevent DEL >/dev/null 2>&1 || true
     e2e_launch "$PKG/.MainActivity"
     e2e_wait_text "Dev session queue" 15
     if [ "$ok" -ne 0 ]; then
