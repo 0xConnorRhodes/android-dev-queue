@@ -9,8 +9,13 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.QueueState
@@ -172,6 +177,30 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         scrollTo("Beta work")
         assertTrue(exists("Beta work"))
+    }
+
+    @Test
+    fun longPressCopiesSessionTitleInEverySection() {
+        setContent(QueueUiState.Ready(state(
+            queued = listOf(session("q1", "Alpha task")),
+            running = listOf(session("r1", "Beta work", section = "running")),
+            finished = listOf(session("f1", "Gamma done", section = "finished")),
+            reviewed = listOf(session("v1", "Delta checked", section = "finished")),
+        )))
+        val clipboard = ApplicationProvider.getApplicationContext<Context>()
+            .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        for (title in listOf("Alpha task", "Beta work", "Gamma done", "Delta checked")) {
+            scrollTo(title)
+            rule.onNodeWithText(title).performTouchInput { longClick() }
+            rule.waitForIdle()
+            assertEquals(title, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+        // A normal tap does not copy.
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("x", "sentinel"))
+        scrollTo("Beta work")
+        rule.onNodeWithText("Beta work").performClick()
+        rule.waitForIdle()
+        assertEquals("sentinel", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
     }
 
     @Test

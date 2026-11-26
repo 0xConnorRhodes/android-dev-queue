@@ -1,8 +1,13 @@
 package com.connor.devqueuemanager.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +65,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -467,6 +473,7 @@ private fun LazyItemScope.QueuedCard(
     actions: @Composable RowScope.() -> Unit,
 ) {
     val dragging = dragId == s.id
+    val context = LocalContext.current
     Column(
         Modifier
             .animateItem()
@@ -480,7 +487,10 @@ private fun LazyItemScope.QueuedCard(
             }
             .pointerInput(s.id) {
                 detectDragGesturesAfterLongPress(
-                    onDragStart = { onDragStart() },
+                    onDragStart = {
+                        copySessionTitle(context, s.title)
+                        onDragStart()
+                    },
                     onDrag = { change, amount ->
                         change.consume()
                         onDrag(amount.y)
@@ -490,8 +500,20 @@ private fun LazyItemScope.QueuedCard(
                 )
             },
     ) {
-        SessionCard(s, dimmed = s.parked, dragHandle = true, actions = actions)
+        // Long-press copy is handled by the drag detector above (its
+        // onDragStart is the long-press), so the card's own long-press
+        // copy is disabled here to avoid copying twice.
+        SessionCard(s, dimmed = s.parked, dragHandle = true, actions = actions,
+            copyOnLongPress = false)
     }
+}
+
+/** Copy a session's title, exactly as displayed, to the clipboard and
+ *  toast briefly. */
+fun copySessionTitle(context: Context, title: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("session name", title))
+    Toast.makeText(context, "Session name copied", Toast.LENGTH_SHORT).show()
 }
 
 /** The shared entry rendering: title + badges, meta line, "completed" line
@@ -502,7 +524,9 @@ fun SessionCard(
     dimmed: Boolean,
     dragHandle: Boolean = false,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    copyOnLongPress: Boolean = true,
 ) {
+    val context = LocalContext.current
     val badges = buildList {
         if (s.external) add("external")
         if (s.parked) add("Parked")
@@ -517,7 +541,12 @@ fun SessionCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (dimmed) 0.55f else 1f),
+            .alpha(if (dimmed) 0.55f else 1f)
+            .then(
+                if (copyOnLongPress) Modifier.pointerInput(s.id, s.title) {
+                    detectTapGestures(onLongPress = { copySessionTitle(context, s.title) })
+                } else Modifier
+            ),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
