@@ -125,6 +125,9 @@ sys.exit(0 if expected in texts else 1)
     adb_e shell input keycombination CTRL_LEFT A >/dev/null 2>&1 || true
     adb_e shell input keyevent DEL >/dev/null 2>&1 || true
     e2e_launch "$PKG/.MainActivity"
+    # The list keeps its scroll position across the Settings detour, so
+    # the heading may be off-screen; scroll back up to it.
+    e2e_scroll_up_to_text "Dev session queue" 8
     e2e_wait_text "Dev session queue" 15
     if [ "$ok" -ne 0 ]; then
         echo "e2e: FAIL - pasted clipboard text does not equal exactly [$expected]" >&2
