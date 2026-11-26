@@ -95,16 +95,31 @@ assert_clipboard() { # EXPECTED
         e2e_tap_text "Search settings"
         sleep 2
     fi
-    adb_e shell input keycombination CTRL_LEFT V
-    for i in $(seq 1 10); do
-        sleep 1
-        if e2e_dump | E2E_EXPECTED="$expected" python3 -c '
+    # Paste-and-check in cycles: on a busy fresh emulator the tap or the
+    # paste can land before the search field has focus and be dropped.
+    # Each cycle clears the field first, so a re-paste never doubles the
+    # text, and re-opens search if the editor never appeared.
+    local attempt
+    for attempt in 1 2 3; do
+        dump=$(e2e_dump)
+        if ! printf '%s' "$dump" | grep -q "open_search_view_edit_text"; then
+            e2e_tap_text "Search settings" || true
+            sleep 2
+        fi
+        adb_e shell input keycombination CTRL_LEFT A >/dev/null 2>&1 || true
+        adb_e shell input keyevent DEL >/dev/null 2>&1 || true
+        adb_e shell input keycombination CTRL_LEFT V
+        for i in 1 2 3 4; do
+            sleep 1
+            if e2e_dump | E2E_EXPECTED="$expected" python3 -c '
 import os, re, sys
 xml = sys.stdin.read()
 expected = os.environ["E2E_EXPECTED"]
 texts = re.findall(r"text=\"([^\"]*)\"", xml)
 sys.exit(0 if expected in texts else 1)
 '; then ok=0; break; fi
+        done
+        [ "$ok" -eq 0 ] && break
     done
     # Leave the search field empty for the next check.
     adb_e shell input keycombination CTRL_LEFT A >/dev/null 2>&1 || true
