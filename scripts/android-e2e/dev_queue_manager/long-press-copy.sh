@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # dev_queue_manager long-press-copy: long-pressing a session row copies
 # that session's title (exactly as displayed) to the clipboard, in every
-# section. Verified by reading the clipboard back with
-# `cmd clipboard get-text` and requiring exact equality, not just by
-# asserting the gesture ran. A normal tap must not copy. Queued rows
+# section. Verified by reading the clipboard back: the contents are
+# pasted into the Settings search field and the field's text must equal
+# the title exactly, not just by asserting the gesture ran. (Direct
+# read-back is not available on this image: `cmd clipboard` prints
+# "No shell command implementation.") A normal tap must not copy. Queued rows
 # keep drag-to-reorder: their long-press copy fires from the existing
 # drag-after-long-press detector's start.
 # Postures: on a fold AVD the checks run unfolded, then folded (emu fold),
@@ -49,19 +51,36 @@ DQ_SEED "$SEED"
 DQ_LAUNCH
 e2e_wait_text "E2E Copy Queue $RUN_ID" 15
 
-clipboard_text() {
-    adb_e shell cmd clipboard get-text 2>/dev/null | tr -d '\r\n'
-}
-
+# Read the clipboard back by pasting it into the Settings search field
+# and requiring a node whose text equals EXPECTED exactly (the field's
+# own text; the "No results for ..." line is a different node and does
+# not satisfy the exact match). Leaves Settings force-stopped (so the
+# next check starts with an empty field) and returns to the app.
 assert_clipboard() { # EXPECTED
-    local expected="$1" clip="" i
+    local expected="$1" i ok=1
+    adb_e shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+    sleep 2
+    e2e_tap_text "Search settings"
+    sleep 2
+    adb_e shell input keycombination CTRL_LEFT V
     for i in 1 2 3 4 5; do
-        clip=$(clipboard_text)
-        [ "$clip" = "$expected" ] && { echo "e2e: clipboard == [$expected]"; return 0; }
         sleep 1
+        if e2e_dump | E2E_EXPECTED="$expected" python3 -c '
+import os, re, sys
+xml = sys.stdin.read()
+expected = os.environ["E2E_EXPECTED"]
+texts = re.findall(r"text=\"([^\"]*)\"", xml) + re.findall(r"text='([^']*)'", xml)
+sys.exit(0 if expected in texts else 1)
+'; then ok=0; break; fi
     done
-    echo "e2e: FAIL - clipboard is [$clip], expected exactly [$expected]" >&2
-    return 1
+    adb_e shell am force-stop com.android.settings >/dev/null 2>&1 || true
+    e2e_launch "$PKG/.MainActivity"
+    e2e_wait_text "Dev session queue" 15
+    if [ "$ok" -ne 0 ]; then
+        echo "e2e: FAIL - pasted clipboard text does not equal exactly [$expected]" >&2
+        return 1
+    fi
+    echo "e2e: clipboard read back (paste) == [$expected]"
 }
 
 long_press_text() { # TITLE
