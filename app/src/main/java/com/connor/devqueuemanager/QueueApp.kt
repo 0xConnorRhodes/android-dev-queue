@@ -11,6 +11,17 @@ class QueueApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Debug builds only: flag main-thread disk IO in logcat
+        // (StrictMode) - the cold-start e2e scenario asserts on these.
+        // See the shared cold-start-main-thread-io.md.
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build()
+            )
+            android.os.StrictMode.setVmPolicy(
+                android.os.StrictMode.VmPolicy.Builder().detectAll().penaltyLog().build()
+            )
+        }
         // One refresh path for "show fresh data whenever the app is in
         // front": ProcessLifecycleOwner.onStart fires on cold start AND on
         // every warm foregrounding (launcher icon, Recents, back from
