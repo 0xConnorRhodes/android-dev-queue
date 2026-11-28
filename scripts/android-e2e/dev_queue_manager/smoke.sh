@@ -103,12 +103,18 @@ e2e_scroll_to_text "completed 2026-11-24T10:00:00Z" 12
 e2e_scroll_to_text "Mark reviewed" 12
 e2e_scroll_to_text "Reviewed" 12
 e2e_assert_text "(1)"
-# Reviewed starts expanded like every section: its probe is reachable
-# without any tap.
-e2e_scroll_to_text "E2E Reviewed Probe $RUN_ID" 12
-e2e_scroll_to_text "Unreview" 12
+# Reviewed starts collapsed on a cold start, unlike every other section:
+# its heading is present but its probe is not on screen.
+if e2e_text_on_screen "E2E Reviewed Probe $RUN_ID"; then
+    echo "e2e: Reviewed probe visible on cold start, expected collapsed" >&2
+    exit 1
+fi
 e2e_screenshot 01-full-queue
 e2e_assert_status_bar_legible "$E2E_OUT/01-full-queue.png" full-queue
+# Expand Reviewed from its heading: its probe becomes reachable.
+e2e_tap_text "Reviewed"
+e2e_scroll_to_text "E2E Reviewed Probe $RUN_ID" 12
+e2e_scroll_to_text "Unreview" 12
 
 # --- fold reviewed from its heading, unfold again ----------------------------
 e2e_scroll_to_text "Reviewed" 12

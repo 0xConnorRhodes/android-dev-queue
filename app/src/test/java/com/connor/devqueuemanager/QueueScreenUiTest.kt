@@ -143,7 +143,11 @@ class QueueScreenUiTest {
         scrollTo("Reviewed")
         assertTrue(exists("Reviewed"))
         assertTrue(exists("(1)"))
-        // Every section starts expanded on a cold start, reviewed included.
+        // Queued/Running/Finished start expanded on a cold start (asserted
+        // above). Reviewed starts collapsed: its card is not composed.
+        assertTrue(!exists("Delta checked"))
+        rule.onNodeWithTag("section-header-Reviewed").performClick()
+        rule.waitForIdle()
         scrollTo("Delta checked")
         assertTrue(exists("Delta checked"))
     }
@@ -189,6 +193,10 @@ class QueueScreenUiTest {
         )))
         val clipboard = ApplicationProvider.getApplicationContext<Context>()
             .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        // Reviewed starts collapsed: expand it so its row is composed.
+        scrollTo("Reviewed")
+        rule.onNodeWithTag("section-header-Reviewed").performClick()
+        rule.waitForIdle()
         for (title in listOf("Alpha task", "Beta work", "Gamma done", "Delta checked")) {
             scrollTo(title)
             rule.onNodeWithText(title).performTouchInput { longClick() }
@@ -386,7 +394,13 @@ class QueueScreenUiTest {
         val actions = setContent(QueueUiState.Ready(state(
             reviewed = listOf(session("v1", "Checked thing", section = "finished")),
         )))
-        // Starts expanded: the card is there without any tap.
+        // Starts collapsed: heading present, card not composed.
+        scrollTo("Reviewed")
+        assertTrue(exists("Reviewed"))
+        assertTrue(!exists("Checked thing"))
+        // Unfold from the heading: the card appears.
+        rule.onNodeWithTag("section-header-Reviewed").performClick()
+        rule.waitForIdle()
         scrollTo("Checked thing")
         assertTrue(exists("Checked thing"))
         // Fold from the heading: card hides, heading + count stay.

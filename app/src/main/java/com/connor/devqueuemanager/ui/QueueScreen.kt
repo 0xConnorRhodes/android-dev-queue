@@ -231,15 +231,16 @@ fun QueueList(
     // The queued order lives locally while a drag is in flight; a fresh
     // server state replaces it wholesale.
     var queued by remember(state.queued) { mutableStateOf(state.queued) }
-    // Fold state: expanded by default, in rememberSaveable so it survives
-    // activity recreation (fold/unfold, theme flip) and leaving/returning
-    // to the screen in the same process. It is never written to disk
-    // storage, and a cold start (force-stop / fresh launch with no saved
-    // instance state) starts every section expanded again.
+    // Fold state: expanded by default except Reviewed, which starts
+    // collapsed. In rememberSaveable so it survives activity recreation
+    // (fold/unfold, theme flip) and leaving/returning to the screen in
+    // the same process. It is never written to disk storage, and a cold
+    // start (force-stop / fresh launch with no saved instance state)
+    // starts Queued/Running/Finished expanded and Reviewed collapsed.
     var queuedOpen by rememberSaveable { mutableStateOf(true) }
     var runningOpen by rememberSaveable { mutableStateOf(true) }
     var finishedOpen by rememberSaveable { mutableStateOf(true) }
-    var reviewedOpen by rememberSaveable { mutableStateOf(true) }
+    var reviewedOpen by rememberSaveable { mutableStateOf(false) }
 
     // Drag-to-reorder state, shared across queued items (hoisted: state must
     // not be created inside the LazyListScope builder).

@@ -1,3 +1,19 @@
+* Reviewed section starts collapsed on a cold start
+<2026-11-28 Sat>
+
+Reviewed now starts collapsed on a cold start. Queued, Running and
+Finished keep starting expanded. Fold state still lives in
+rememberSaveable only, is never written to disk, and user taps on
+any heading still fold and unfold that section as before during
+the session. Covered by QueueScreenUiTest (cold-start state, plus
+the reviewed fold/unfold and long-press tests updated to expand
+Reviewed first) and the e2e smoke and collapsible scenarios
+(force-stop, relaunch, Reviewed collapsed while the other
+sections are expanded, screenshots in folded and unfolded
+postures). The smoke, long-press-copy and write-actions e2e
+scenarios were updated to expand Reviewed before reaching its
+cards.
+
 * Cold-start gardening: cache loads move off the repository constructor
 <2026-11-26 Thu>
 

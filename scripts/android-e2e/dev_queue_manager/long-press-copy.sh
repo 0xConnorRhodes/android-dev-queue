@@ -155,6 +155,9 @@ check_copy() { # TITLE
 check_copy "E2E Copy Queue $RUN_ID"
 check_copy "E2E Copy Running $RUN_ID"
 check_copy "E2E Copy Finished $RUN_ID"
+# Reviewed starts collapsed on a cold start: expand it first.
+e2e_scroll_to_text "Reviewed" 12
+e2e_tap_text "Reviewed"
 check_copy "E2E Copy Reviewed $RUN_ID"
 e2e_screenshot 01-long-press-copy-unfolded
 e2e_assert_status_bar_legible "$E2E_OUT/01-long-press-copy-unfolded.png" unfolded
