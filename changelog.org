@@ -1,3 +1,25 @@
+* Failed section above Finished
+<2026-11-29 Sun>
+
+Failed sessions now render in their own Failed section between
+Running and Finished, in this app and on the web queue page.
+Before, a dead failed session showed under Finished (or nowhere),
+so failures were invisible. Each failed entry shows its title,
+env, model, failed-at time, and its fail reason truncated in the
+row; the Details toggle on the card shows the full fail reason
+and the thread id. The section starts expanded and folds like
+the others. A failed record stays in Failed until it is closed
+or retried (both close the record, which then shows as a
+finished round); nothing auto-hides it. The grouping change is
+in the server display_status: open failed and
+quota_paused records whose resume is no longer pending now
+return the failed section instead of finished, and api/state
+gained a failed list. Covered by the web pytest suite, the
+Android unit/UI tests, and the new e2e failed scenario (Failed
+above Finished, reason in the row, full reason and thread id in
+the detail view, folded and unfolded postures), with smoke and
+collapsible still passing.
+
 * Reviewed section starts collapsed on a cold start
 <2026-11-28 Sat>
 

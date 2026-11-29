@@ -52,6 +52,9 @@ class Backend:
         queued = sorted((s for s in sess if s["state"] == "queued"),
                         key=lambda s: s["position"])
         running = [s for s in sess if s["display_section"] == "running"]
+        failed = sorted(
+            (s for s in sess if s["display_section"] == "failed"),
+            key=lambda s: s.get("finished_at") or "", reverse=True)
         finished = [s for s in sess if s["display_section"] == "finished"
                     and not s.get("reviewed_at")]
         reviewed = [s for s in sess if s["display_section"] == "finished"
@@ -61,6 +64,7 @@ class Backend:
             "enabled": self.enabled,
             "queued": queued,
             "running": running,
+            "failed": failed,
             "finished": finished,
             "reviewed": reviewed,
             "token_reset": self.token_reset,

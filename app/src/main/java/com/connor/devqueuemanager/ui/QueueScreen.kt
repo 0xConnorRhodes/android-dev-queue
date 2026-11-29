@@ -239,6 +239,7 @@ fun QueueList(
     // starts Queued/Running/Finished expanded and Reviewed collapsed.
     var queuedOpen by rememberSaveable { mutableStateOf(true) }
     var runningOpen by rememberSaveable { mutableStateOf(true) }
+    var failedOpen by rememberSaveable { mutableStateOf(true) }
     var finishedOpen by rememberSaveable { mutableStateOf(true) }
     var reviewedOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -273,9 +274,10 @@ fun QueueList(
             Text(
                 "Running includes sessions waiting for the token reset: their " +
                     "work is not done and they resume at the reset, so they keep " +
-                    "their queue slot. Finished means the work is complete. " +
-                    "Reviewed means it has been checked over. Settled sessions " +
-                    "are not shown.",
+                    "their queue slot. Failed means the session failed; it stays " +
+                    "here until it is closed or retried. Finished means the work " +
+                    "is complete. Reviewed means it has been checked over. " +
+                    "Settled sessions are not shown.",
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -372,6 +374,22 @@ fun QueueList(
             item(key = "running-empty") { EmptyText("Nothing running.") }
         } else {
             items(state.running, key = { "run-${it.id}" }) { s ->
+                SessionCard(
+                    s,
+                    dimmed = false,
+                    actions = {
+                        TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
+                    },
+                )
+            }
+        }
+
+        sectionHeader("Failed", state.failed.size, failedOpen) { failedOpen = !failedOpen }
+        if (!failedOpen) {
+        } else if (state.failed.isEmpty()) {
+            item(key = "failed-empty") { EmptyText("Nothing failed.") }
+        } else {
+            items(state.failed, key = { "fail-${it.id}" }) { s ->
                 SessionCard(
                     s,
                     dimmed = false,
@@ -593,6 +611,40 @@ fun SessionCard(
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (s.displaySection == "failed") {
+                if (s.finishedAt != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "failed ${s.finishedAt}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (!s.failReason.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        s.failReason,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                var detailOpen by remember(s.id) { mutableStateOf(false) }
+                TextButton(onClick = { detailOpen = !detailOpen }) {
+                    Text(if (detailOpen) "Hide details" else "Details")
+                }
+                if (detailOpen) {
+                    if (!s.failReason.isNullOrBlank()) {
+                        Text(s.failReason, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                    Text(
+                        "thread ${s.threadId ?: ""}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (actions != null) {
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {

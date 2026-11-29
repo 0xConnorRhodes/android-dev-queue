@@ -28,10 +28,15 @@ the only actor that launches or stops anything.
   (long-press; posts the full new order to api/reorder), cancel. Paused
   entries are dimmed.
 - Running sessions (informational, the daemon owns them).
+- Failed sessions, above Finished: "failed <ts>", the fail reason
+  truncated in the row, a Park button, and a Details toggle that
+  shows the full fail reason and the thread id. A failed record
+  stays here until it is closed or retried (both close the record,
+  which then shows as a finished round); nothing auto-hides it.
 - Finished sessions with "completed <ts>" + Mark reviewed.
 - Reviewed section, dimmed, with a count in the header; hidden when
   empty; Unreview per entry.
-- Every section heading (Queued, Running, Finished, Reviewed) folds
+- Every section heading (Queued, Running, Failed, Finished, Reviewed) folds
   and unfolds its section with one tap on the heading itself. The
   heading stays visible while folded, with its count, and its chevron
   points down when open and sideways when folded. All sections start

@@ -185,6 +185,7 @@ DQ_SEED "$SEED_EMPTY"
 DQ_LAUNCH
 e2e_wait_text "Queue is empty." 15
 e2e_assert_text "Nothing running."
+e2e_assert_text "Nothing failed."
 e2e_assert_text "Nothing finished."
 e2e_assert_text "disabled"
 # The header note mentions the word Reviewed, so probe the heading's

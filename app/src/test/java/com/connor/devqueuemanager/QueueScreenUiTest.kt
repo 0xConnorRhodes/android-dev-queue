@@ -43,11 +43,14 @@ private fun session(
     modelLabel: String = "GLM-5.3-Flash",
     parked: Boolean = false,
     resumeRequested: Boolean = false,
+    failReason: String? = null,
+    threadId: String? = null,
 ) = Session(
     id = id, title = title, env = "host-c", state = "queued",
     parked = parked, resumeRequested = resumeRequested,
     branch = "t3/x", scopes = listOf("apps"), external = external,
-    displaySection = section, displayLabel = label, finishedAt = finishedAt,
+    displaySection = section, displayLabel = label,
+    failReason = failReason, threadId = threadId, finishedAt = finishedAt,
     reviewedAt = null, model = model, modelLabel = modelLabel,
 )
 
@@ -88,12 +91,13 @@ class QueueScreenUiTest {
     private fun state(
         queued: List<Session> = emptyList(),
         running: List<Session> = emptyList(),
+        failed: List<Session> = emptyList(),
         finished: List<Session> = emptyList(),
         reviewed: List<Session> = emptyList(),
         tokenReset: String? = null,
         target: Int = 3,
         enabled: Boolean = true,
-    ) = QueueState(target, enabled, queued, running, finished, reviewed, tokenReset)
+    ) = QueueState(target, enabled, queued, running, failed, finished, reviewed, tokenReset)
 
     private var recording: RecordingActions? = null
 
@@ -125,6 +129,9 @@ class QueueScreenUiTest {
         setContent(QueueUiState.Ready(state(
             queued = listOf(session("q1", "Alpha task")),
             running = listOf(session("r1", "Beta work", section = "running")),
+            failed = listOf(session("x1", "Epsilon broke", section = "failed",
+                label = "failed", finishedAt = "2026-11-24T09:00:00Z",
+                failReason = "session run failed: boom", threadId = "t-x1")),
             finished = listOf(session("f1", "Gamma done", section = "finished",
                 finishedAt = "2026-11-24T10:00:00Z")),
             reviewed = listOf(session("v1", "Delta checked", section = "finished")),
@@ -137,6 +144,11 @@ class QueueScreenUiTest {
         scrollTo("Running")
         assertTrue(exists("Running"))
         assertTrue(exists("Beta work"))
+        // Failed starts expanded, above Finished.
+        scrollTo("Epsilon broke")
+        assertTrue(exists("Failed"))
+        assertTrue(exists("failed 2026-11-24T09:00:00Z"))
+        assertTrue(exists("session run failed: boom"))
         scrollTo("Gamma done")
         assertTrue(exists("Finished"))
         assertTrue(exists("completed 2026-11-24T10:00:00Z"))
@@ -218,10 +230,31 @@ class QueueScreenUiTest {
         assertTrue(exists("Queue is empty."))
         scrollTo("Nothing running.")
         assertTrue(exists("Nothing running."))
+        scrollTo("Nothing failed.")
+        assertTrue(exists("Nothing failed."))
         scrollTo("Nothing finished.")
         assertTrue(exists("Nothing finished."))
         // No reviewed section at all when empty.
         assertTrue(!exists("Reviewed"))
+    }
+
+    @Test
+    fun failedDetailShowsFullReasonAndThread() {
+        val reason = "session run failed: pi exited 1 while compiling the queue manager module"
+        setContent(QueueUiState.Ready(state(
+            failed = listOf(session("x1", "Epsilon broke", section = "failed",
+                label = "failed", finishedAt = "2026-11-24T09:00:00Z",
+                failReason = reason, threadId = "t-x1")),
+        )))
+        scrollTo("Epsilon broke")
+        assertTrue(exists("failed 2026-11-24T09:00:00Z"))
+        // Thread id is only in the detail view, not the row.
+        assertTrue(!exists("thread t-x1"))
+        scrollTo("Details")
+        rule.onNodeWithText("Details").performClick()
+        rule.waitForIdle()
+        assertTrue(exists(reason))
+        assertTrue(exists("thread t-x1"))
     }
 
     @Test

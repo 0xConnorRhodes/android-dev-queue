@@ -41,6 +41,13 @@ class QueueStateTest {
          "display_label": "waiting for token reset",
          "finished_at": null, "reviewed_at": null}
       ],
+      "failed": [
+        {"id": "s6", "title": "Broke", "env": "host-b", "state": "failed",
+         "position": 0, "branch": "t3/feat-x", "scopes": [],
+         "external": false, "display_section": "failed", "display_label": "failed",
+         "fail_reason": "session run failed: boom", "thread_id": "t-s6",
+         "finished_at": "2026-11-24T09:30:00Z", "reviewed_at": null}
+      ],
       "finished": [
         {"id": "s4", "title": "Done", "env": "host-c", "state": "closed",
          "position": 0, "branch": "t3/feat-c", "scopes": [],
@@ -66,6 +73,7 @@ class QueueStateTest {
         assertEquals("Tokens reset at Tue Nov 24, 9:00 AM CST", s.tokenReset)
         assertEquals(2, s.queued.size)
         assertEquals(1, s.running.size)
+        assertEquals(1, s.failed.size)
         assertEquals(1, s.finished.size)
         assertEquals(1, s.reviewed.size)
     }
@@ -98,6 +106,13 @@ class QueueStateTest {
         val running = s.running[0]
         assertEquals("waiting for token reset", running.displayLabel)
         assertEquals("running", running.displaySection)
+
+        val failed = s.failed[0]
+        assertEquals("failed", failed.displaySection)
+        assertEquals("failed", failed.displayLabel)
+        assertEquals("session run failed: boom", failed.failReason)
+        assertEquals("t-s6", failed.threadId)
+        assertEquals("2026-11-24T09:30:00Z", failed.finishedAt)
 
         val fin = s.finished[0]
         assertEquals("2026-11-24T10:00:00Z", fin.finishedAt)
@@ -141,6 +156,7 @@ class QueueStateTest {
         assertEquals(0, s.target)
         assertTrue(!s.enabled)
         assertTrue(s.queued.isEmpty() && s.running.isEmpty() &&
+            s.failed.isEmpty() &&
             s.finished.isEmpty() && s.reviewed.isEmpty())
     }
 

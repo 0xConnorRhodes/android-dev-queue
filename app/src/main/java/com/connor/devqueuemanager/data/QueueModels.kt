@@ -16,8 +16,10 @@ data class Session(
     val branch: String,
     val scopes: List<String>,
     val external: Boolean,
-    val displaySection: String, // queued | running | finished | hidden
+    val displaySection: String, // queued | running | failed | finished | hidden
     val displayLabel: String,
+    val failReason: String? = null,
+    val threadId: String? = null,
     val finishedAt: String?,
     val reviewedAt: String?,
     val model: String = GLM_MODEL,
@@ -58,6 +60,7 @@ data class QueueState(
     val enabled: Boolean,
     val queued: List<Session>,
     val running: List<Session>,
+    val failed: List<Session> = emptyList(),
     val finished: List<Session>,
     val reviewed: List<Session>,
     val tokenReset: String?, // "Tokens reset at ...", null when nothing waits
@@ -70,6 +73,7 @@ data class QueueState(
                 enabled = o.getBoolean("enabled"),
                 queued = parseSessions(o.getJSONArray("queued")),
                 running = parseSessions(o.getJSONArray("running")),
+                failed = parseSessions(o.optJSONArray("failed")),
                 finished = parseSessions(o.getJSONArray("finished")),
                 reviewed = parseSessions(o.getJSONArray("reviewed")),
                 tokenReset = o.optString("token_reset", "").takeIf { it.isNotEmpty() && it != "null" },
@@ -92,6 +96,8 @@ data class QueueState(
                     external = s.optBoolean("external", false),
                     displaySection = s.optString("display_section", ""),
                     displayLabel = s.optString("display_label", ""),
+                    failReason = s.optString("fail_reason", "").takeIf { it.isNotEmpty() && it != "null" },
+                    threadId = s.optString("thread_id", "").takeIf { it.isNotEmpty() && it != "null" },
                     finishedAt = s.optString("finished_at", "").takeIf { it.isNotEmpty() && it != "null" },
                     reviewedAt = s.optString("reviewed_at", "").takeIf { it.isNotEmpty() && it != "null" },
                     model = s.optString("model", "").takeIf { it.isNotEmpty() && it != "null" } ?: GLM_MODEL,
