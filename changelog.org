@@ -1,3 +1,19 @@
+* Failed section hidden when empty
+<2026-11-29 Sun>
+
+The Failed section is no longer rendered at all when there are
+no failed sessions. No heading and no "Nothing failed."
+placeholder. When at least one failed record exists it behaves
+exactly as in v16: starts expanded, sits between Running and
+Finished, and folds from its heading. The other sections keep
+their always-rendered behavior and the server is unchanged; the
+app already receives the failed list from api/state. Covered
+by QueueScreenUiTest (empty state asserts no Failed heading
+tag and no placeholder; allSections covers the present case)
+and the e2e smoke scenario (bare state asserts no Failed
+heading) with the failed scenario still covering the present
+case.
+
 * Failed section above Finished (v16)
 <2026-11-29 Sun>
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import android.content.ClipboardManager
 import android.content.Context
@@ -230,8 +231,12 @@ class QueueScreenUiTest {
         assertTrue(exists("Queue is empty."))
         scrollTo("Nothing running.")
         assertTrue(exists("Nothing running."))
-        scrollTo("Nothing failed.")
-        assertTrue(exists("Nothing failed."))
+        // No Failed section at all when failed is empty: no heading
+        // (checked by tag, since the header note mentions the word)
+        // and no empty placeholder.
+        assertTrue(rule.onAllNodesWithTag("section-header-Failed")
+            .fetchSemanticsNodes().isEmpty())
+        assertTrue(!exists("Nothing failed."))
         scrollTo("Nothing finished.")
         assertTrue(exists("Nothing finished."))
         // No reviewed section at all when empty.

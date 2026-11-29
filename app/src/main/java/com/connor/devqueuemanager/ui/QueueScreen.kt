@@ -384,19 +384,21 @@ fun QueueList(
             }
         }
 
-        sectionHeader("Failed", state.failed.size, failedOpen) { failedOpen = !failedOpen }
-        if (!failedOpen) {
-        } else if (state.failed.isEmpty()) {
-            item(key = "failed-empty") { EmptyText("Nothing failed.") }
-        } else {
-            items(state.failed, key = { "fail-${it.id}" }) { s ->
-                SessionCard(
-                    s,
-                    dimmed = false,
-                    actions = {
-                        TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
-                    },
-                )
+        // Failed is hidden entirely when empty (like Reviewed): no
+        // heading, no empty placeholder. state.failed comes straight
+        // from the server display_status via api/state.
+        if (state.failed.isNotEmpty()) {
+            sectionHeader("Failed", state.failed.size, failedOpen) { failedOpen = !failedOpen }
+            if (failedOpen) {
+                items(state.failed, key = { "fail-${it.id}" }) { s ->
+                    SessionCard(
+                        s,
+                        dimmed = false,
+                        actions = {
+                            TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
+                        },
+                    )
+                }
             }
         }
 

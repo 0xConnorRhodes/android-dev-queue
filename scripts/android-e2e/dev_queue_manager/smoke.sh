@@ -185,7 +185,13 @@ DQ_SEED "$SEED_EMPTY"
 DQ_LAUNCH
 e2e_wait_text "Queue is empty." 15
 e2e_assert_text "Nothing running."
-e2e_assert_text "Nothing failed."
+# No Failed section at all when failed is empty: no heading, no
+# placeholder. The header note mentions the word Failed, so probe
+# the heading's chevron content-desc like Reviewed below.
+if e2e_text_on_screen "Collapse Failed" || e2e_text_on_screen "Expand Failed" || e2e_text_on_screen "Nothing failed."; then
+    echo "e2e: failed section rendered while empty" >&2
+    exit 1
+fi
 e2e_assert_text "Nothing finished."
 e2e_assert_text "disabled"
 # The header note mentions the word Reviewed, so probe the heading's
