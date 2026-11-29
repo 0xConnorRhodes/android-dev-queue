@@ -1,4 +1,4 @@
-* Failed section above Finished
+* Failed section above Finished (v16)
 <2026-11-29 Sun>
 
 Failed sessions now render in their own Failed section between
