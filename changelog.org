@@ -1,3 +1,22 @@
+* Failed section starts collapsed on a cold start (v19)
+<2026-12-01 Tue>
+
+The Failed section now starts collapsed on a cold start, like
+Reviewed. Its heading still shows with its count whenever a
+failed record exists (the section stays hidden entirely when
+failed is empty), and tapping the heading expands and collapses
+it as before. Queued, Running and Finished still start
+expanded. Fold state still lives in rememberSaveable only.
+Covered by QueueScreenUiTest (allSectionsRender asserts the
+heading with its card not composed until tapped;
+sectionsFoldAndUnfoldFromHeading and failedDetailShowsFull-
+ReasonAndThread expand Failed first) and the e2e failed
+scenario (fresh launch: heading with count visible, cards not
+shown until the heading is tapped, then the usual reason and
+detail checks) and the collapsible scenario (cold start now
+asserts Failed collapsed alongside Reviewed), in folded and
+unfolded postures.
+
 * Model picker comes from the server registry
 <2026-11-30 Mon>
 

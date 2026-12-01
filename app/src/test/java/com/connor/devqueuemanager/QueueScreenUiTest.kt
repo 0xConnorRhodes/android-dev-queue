@@ -153,9 +153,14 @@ class QueueScreenUiTest {
         scrollTo("Running")
         assertTrue(exists("Running"))
         assertTrue(exists("Beta work"))
-        // Failed starts expanded, above Finished.
-        scrollTo("Epsilon broke")
+        // Failed starts collapsed, above Finished: heading + count
+        // visible, card not composed until the heading is tapped.
+        scrollTo("Failed")
         assertTrue(exists("Failed"))
+        assertTrue(!exists("Epsilon broke"))
+        rule.onNodeWithTag("section-header-Failed").performClick()
+        rule.waitForIdle()
+        scrollTo("Epsilon broke")
         assertTrue(exists("failed 2026-11-24T09:00:00Z"))
         assertTrue(exists("session run failed: boom"))
         scrollTo("Gamma done")
@@ -165,7 +170,8 @@ class QueueScreenUiTest {
         assertTrue(exists("Reviewed"))
         assertTrue(exists("(1)"))
         // Queued/Running/Finished start expanded on a cold start (asserted
-        // above). Reviewed starts collapsed: its card is not composed.
+        // above). Failed (asserted above) and Reviewed start collapsed:
+        // their cards are not composed.
         assertTrue(!exists("Delta checked"))
         rule.onNodeWithTag("section-header-Reviewed").performClick()
         rule.waitForIdle()
@@ -178,6 +184,9 @@ class QueueScreenUiTest {
         setContent(QueueUiState.Ready(state(
             queued = listOf(session("q1", "Alpha task")),
             running = listOf(session("r1", "Beta work", section = "running")),
+            failed = listOf(session("x1", "Epsilon broke", section = "failed",
+                label = "failed", finishedAt = "2026-11-24T09:00:00Z",
+                failReason = "session run failed: boom", threadId = "t-x1")),
         )))
         // Fold Queued by tapping its heading: sessions hide, the heading
         // and its count stay.
@@ -202,6 +211,20 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         scrollTo("Beta work")
         assertTrue(exists("Beta work"))
+        // Failed starts collapsed: heading + count stay, card hidden,
+        // tap shows it, tap again hides it.
+        scrollTo("Failed")
+        assertTrue(exists("Failed"))
+        assertTrue(!exists("Epsilon broke"))
+        rule.onNodeWithTag("section-header-Failed").performClick()
+        rule.waitForIdle()
+        scrollTo("Epsilon broke")
+        assertTrue(exists("Epsilon broke"))
+        scrollTo("Failed")
+        rule.onNodeWithTag("section-header-Failed").performClick()
+        rule.waitForIdle()
+        assertTrue(exists("Failed"))
+        assertTrue(!exists("Epsilon broke"))
     }
 
     @Test
@@ -259,6 +282,10 @@ class QueueScreenUiTest {
                 label = "failed", finishedAt = "2026-11-24T09:00:00Z",
                 failReason = reason, threadId = "t-x1")),
         )))
+        // Failed starts collapsed: expand it first.
+        scrollTo("Failed")
+        rule.onNodeWithTag("section-header-Failed").performClick()
+        rule.waitForIdle()
         scrollTo("Epsilon broke")
         assertTrue(exists("failed 2026-11-24T09:00:00Z"))
         // Thread id is only in the detail view, not the row.

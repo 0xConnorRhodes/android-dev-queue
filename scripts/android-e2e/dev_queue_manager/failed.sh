@@ -3,9 +3,12 @@
 # failed record alongside a finished one against the LOCAL API double
 # (env.sh/backend.py, in-memory, never the production queue) and
 # asserts:
+#   - on a fresh launch the Failed section is collapsed by default:
+#     its heading renders (above Finished) with its count, and its
+#     cards are NOT shown until the heading is tapped
 #   - the Failed header renders ABOVE the Finished header
-#   - the failed record appears under Failed with env, model, its
-#     failed-at time, and its fail reason
+#   - after tapping the heading, the failed record appears under
+#     Failed with env, model, its failed-at time, and its fail reason
 #   - tapping Details shows the FULL fail reason and the thread id
 #   - screenshots + status-bar legibility in the current posture,
 #     with fold/unfold cycles on fold AVDs (guarded)
@@ -49,15 +52,28 @@ DQ_SEED "$SEED"
 
 DQ_LAUNCH
 
-# The failed record is under Failed: reason, env, model, failed-at.
-e2e_scroll_to_text "E2E Failed Probe $RUN_ID" 12
-e2e_assert_text "host-b"
-e2e_assert_text "Muse Coding"
-e2e_scroll_to_text "failed 2026-11-29T07:00:00Z" 12
-if ! e2e_dump | grep -q "session run failed: pi exited 1"; then
-    echo "e2e: fail reason not on the failed row" >&2
+# Cold start: Failed is collapsed by default. Heading + count are
+# visible, the card is not, until the heading is tapped.
+e2e_scroll_to_text "Failed" 12
+e2e_assert_text "Failed"
+e2e_assert_text "(1)"
+if e2e_text_on_screen "E2E Failed Probe $RUN_ID"; then
+    echo "e2e: Failed expanded on cold start, expected collapsed" >&2
     exit 1
 fi
+e2e_screenshot 00-failed-collapsed-cold-start
+e2e_assert_status_bar_legible "$E2E_OUT/00-failed-collapsed-cold-start.png" failed-collapsed
+e2e_tap_text "Failed"
+e2e_wait_text "E2E Failed Probe $RUN_ID" 10
+
+# The failed record is under Failed: reason, env, model, failed-at.
+# Waits, not immediate asserts: the expand animation after the tap
+# makes a single dump taken right after scrolling unreliable.
+e2e_scroll_to_text "E2E Failed Probe $RUN_ID" 12
+e2e_wait_text "host-b" 10
+e2e_wait_text "Muse Coding" 10
+e2e_scroll_to_text "failed 2026-11-29T07:00:00Z" 12
+e2e_wait_text "session run failed: pi exited 1" 10
 
 # Order: Failed above Finished. In the dump taken at the failed
 # probe, the Failed heading sits above its record and the Finished
@@ -120,4 +136,4 @@ if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
     adb_e emu unfold; sleep 4
 fi
 
-echo "e2e: PASS, failed (Failed above Finished, reason in row, full reason + thread in detail)"
+echo "e2e: PASS, failed (collapsed on cold start until heading tapped, Failed above Finished, reason in row, full reason + thread in detail)"

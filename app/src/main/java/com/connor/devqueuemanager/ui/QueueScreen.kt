@@ -234,15 +234,15 @@ fun QueueList(
     // The queued order lives locally while a drag is in flight; a fresh
     // server state replaces it wholesale.
     var queued by remember(state.queued) { mutableStateOf(state.queued) }
-    // Fold state: expanded by default except Reviewed, which starts
-    // collapsed. In rememberSaveable so it survives activity recreation
+    // Fold state: expanded by default except Failed and Reviewed, which
+    // start collapsed. In rememberSaveable so it survives activity recreation
     // (fold/unfold, theme flip) and leaving/returning to the screen in
     // the same process. It is never written to disk storage, and a cold
     // start (force-stop / fresh launch with no saved instance state)
-    // starts Queued/Running/Finished expanded and Reviewed collapsed.
+    // starts Queued/Running/Finished expanded and Failed/Reviewed collapsed.
     var queuedOpen by rememberSaveable { mutableStateOf(true) }
     var runningOpen by rememberSaveable { mutableStateOf(true) }
-    var failedOpen by rememberSaveable { mutableStateOf(true) }
+    var failedOpen by rememberSaveable { mutableStateOf(false) }
     var finishedOpen by rememberSaveable { mutableStateOf(true) }
     var reviewedOpen by rememberSaveable { mutableStateOf(false) }
 

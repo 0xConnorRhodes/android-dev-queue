@@ -7,8 +7,8 @@
 # - Navigate away (Home, another app) and back with no cold start: the
 #   fold states are kept as left.
 # - Kill and relaunch (cold start): Queued/Running/Finished are expanded
-#   again and Reviewed is collapsed again. Fold state is never persisted
-#   to storage.
+#   again and Failed/Reviewed are collapsed again. Fold state is never
+#   persisted to storage.
 # - On a fold AVD the fold/unfold taps also run in the folded posture,
 #   with screenshots + status-bar legibility in both postures.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
@@ -37,6 +37,8 @@ print(json.dumps({
         s(f"q2-{run}", title=f"E2E Fold Queue Two {run}", position=20),
         s(f"r1-{run}", title=f"E2E Fold Running {run}", state="running",
           display_section="running"),
+        s(f"x1-{run}", title=f"E2E Fold Failed {run}", state="failed",
+          display_section="failed", finished_at="2026-11-24T08:00:00Z"),
         s(f"f1-{run}", title=f"E2E Fold Finished {run}", state="closed",
           display_section="finished", finished_at="2026-11-24T10:00:00Z"),
         s(f"v1-{run}", title=f"E2E Fold Reviewed {run}", state="closed",
@@ -61,7 +63,7 @@ e2e_screenshot 01-queued-folded
 e2e_assert_status_bar_legible "$E2E_OUT/01-queued-folded.png" queued-folded
 e2e_tap_text "Queued"
 e2e_wait_text "E2E Fold Queue One $RUN_ID" 10
-e2e_assert_text "E2E Fold Queue Two $RUN_ID"
+e2e_wait_text "E2E Fold Queue Two $RUN_ID" 10
 
 # --- Running folds and unfolds from its heading ------------------------------
 e2e_scroll_to_text "E2E Fold Running $RUN_ID" 12
@@ -95,12 +97,20 @@ e2e_assert_text "(2)"
 e2e_screenshot 03-away-back-still-folded
 e2e_assert_status_bar_legible "$E2E_OUT/03-away-back-still-folded.png" away-back
 
-# --- cold start: other sections expanded, Reviewed collapsed -----------------
+# --- cold start: other sections expanded, Failed/Reviewed collapsed ---------
 adb_e shell am force-stop "$PKG"
 DQ_LAUNCH
 e2e_wait_text "E2E Fold Queue One $RUN_ID" 15
-e2e_assert_text "E2E Fold Queue Two $RUN_ID"
+e2e_wait_text "E2E Fold Queue Two $RUN_ID" 10
 e2e_scroll_to_text "E2E Fold Running $RUN_ID" 12
+e2e_scroll_to_text "Failed" 12
+e2e_assert_text "Failed"
+if e2e_text_on_screen "E2E Fold Failed $RUN_ID"; then
+    echo "e2e: Failed expanded on cold start, expected collapsed" >&2
+    exit 1
+fi
+e2e_tap_text "Failed"
+e2e_scroll_to_text "E2E Fold Failed $RUN_ID" 12
 e2e_scroll_to_text "E2E Fold Finished $RUN_ID" 12
 e2e_scroll_to_text "Reviewed" 12
 e2e_assert_text "Reviewed"
@@ -134,4 +144,4 @@ if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
     e2e_assert_status_bar_legible "$E2E_OUT/06-unfolded-posture-expanded.png" unfolded-posture
 fi
 
-echo "e2e: PASS, collapsible (Queued/Running fold+unfold, away/back kept, cold start other sections expanded and Reviewed collapsed)"
+echo "e2e: PASS, collapsible (Queued/Running fold+unfold, away/back kept, cold start other sections expanded and Failed/Reviewed collapsed)"

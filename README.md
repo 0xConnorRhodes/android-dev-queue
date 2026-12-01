@@ -39,9 +39,10 @@ the only actor that launches or stops anything.
 - Every section heading (Queued, Running, Failed, Finished, Reviewed) folds
   and unfolds its section with one tap on the heading itself. The
   heading stays visible while folded, with its count, and its chevron
-  points down when open and sideways when folded. All sections start
-  expanded on a cold start; fold state is kept while the process
-  lives (leaving and returning to the screen keeps it) and is never
+  points down when open and sideways when folded. Queued, Running
+  and Finished start expanded on a cold start; Failed and Reviewed
+  start collapsed. Fold state is kept while the process lives
+  (leaving and returning to the screen keeps it) and is never
   persisted to storage. Folding is display only.
 
 Errors are surfaced raw (HTTP code + server `error` text, or the network
