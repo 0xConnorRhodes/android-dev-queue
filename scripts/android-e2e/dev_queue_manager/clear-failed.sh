@@ -98,9 +98,10 @@ e2e_wait_text "Clear failed sessions?" 10
 e2e_tap_text "Clear"
 e2e_wait_gone "E2E Clear One $RUN_ID" 15
 assert_failed_count 0
-DQ_STATE | python3 - "$RUN_ID" <<'PY'
+DQ_STATE > "$E2E_OUT/state-after-clear.json"
+python3 - "$RUN_ID" "$E2E_OUT/state-after-clear.json" <<'PY'
 import json, sys
-data = json.load(sys.stdin)
+data = json.load(open(sys.argv[2]))
 run = sys.argv[1]
 by_id = {s["id"]: s for s in data["sessions"]}
 for sid in (f"x1-{run}", f"x2-{run}"):
