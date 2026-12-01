@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.QueueUiState
@@ -119,7 +120,14 @@ class QueueScreenUiTest {
         val actions = RecordingActions()
         recording = actions
         rule.setContent {
-            QueueScreen(ui = s, quota = quota, errors = MutableSharedFlow(), actions = actions)
+            QueueScreen(ui = s, quota = quota, errors = MutableSharedFlow(), actions = actions,
+                models = listOf(
+                    ModelOption("muse/muse-coding", "Muse Coding", "pi"),
+                    ModelOption("zai/glm-5.3-flash", "GLM-5.3-Flash", "pi"),
+                    ModelOption("zai/glm-5.3", "GLM-5.3", "pi"),
+                    ModelOption("zai/glm-5.4", "GLM-5.4", "pi"),
+                    ModelOption("claude-opus-5-5", "Claude Opus 5.5", "claudeAgent"),
+                ))
         }
         rule.waitForIdle()
         return actions
@@ -352,10 +360,12 @@ class QueueScreenUiTest {
         assertTrue(exists("GLM-5.3-Flash"))
         rule.onNodeWithText("Model: GLM-5.3-Flash").performClick()
         rule.waitForIdle()
-        // Dropdown lists exactly the four models.
+        // Dropdown lists exactly the models passed in (fetched
+        // from api/models in production; no bundled list).
         assertTrue(exists("Muse Coding"))
         assertTrue(exists("GLM-5.3"))
         assertTrue(exists("GLM-5.4"))
+        assertTrue(exists("Claude Opus 5.5"))
         rule.onNodeWithText("GLM-5.4").performClick()
         rule.waitForIdle()
         assertEquals(listOf("model:a:zai/glm-5.4"), actions.calls)

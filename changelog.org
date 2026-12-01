@@ -1,3 +1,22 @@
+* Model picker comes from the server registry
+<2026-11-30 Mon>
+
+The app no longer carries a bundled model list. The model
+picker and the set-model action use GET api/models from the
+queue server, which serves the single registry in
+the server-side model registry: the four pi models plus the
+Claude models (Claude Opus 5.5, Sonnet 5.5, Fable 5.2, Haiku
+5.5, provider claudeAgent). Set-model sends the model only;
+the server derives the provider and rejects any payload that
+carries a provider field. If the models fetch fails, the raw
+error is shown and the picker stays empty; there is no
+bundled fallback list. QueueModels.kt is deleted (Session and
+QueueState moved to QueueState.kt). Covered by the unit/UI
+tests (ModelOption parsing, dropdown lists exactly the models
+passed in, including a Claude entry) and the e2e suite against
+the updated backend double, which now serves api/models from
+the same registry file.
+
 * Failed section hidden when empty
 <2026-11-29 Sun>
 

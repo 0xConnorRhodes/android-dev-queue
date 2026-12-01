@@ -19,11 +19,23 @@ run proves the app sends the correct baked key.
 Run: python3 backend.py            (scenario does this; trap kills it)
 """
 import json
+import pathlib
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8791
+
+# The model registry is defined once, in the server-side model registry;
+# this double imports it by path instead of keeping its own copy.
+import importlib.util as _ilu
+_reg_path = pathlib.Path(__file__).resolve().parents[3] / "models.json"
+_spec = _ilu.spec_from_file_location("dev_queue_model_registry", _reg_path)
+_reg = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_reg)
+MODEL_OPTIONS = _reg.MODEL_OPTIONS
+MODELS_PAYLOAD = [{"model": m, "label": l, "provider": pr} for m, l, pr in MODEL_OPTIONS]
+MODEL_LABELS = {m: l for m, l, _ in MODEL_OPTIONS}
+MODEL_PROVIDERS = {m: pr for m, _, pr in MODEL_OPTIONS}
 MOUNT = "/dev-queue/"
 
 # In-memory backend state. Sessions are raw "docs" carrying the fields
@@ -107,20 +119,19 @@ class Backend:
                 return 409, {"error": f"cannot cancel a session in state {state}"}
             doc["state"] = "cancelled"
         elif action == "model":
+            if body and "provider" in body:
+                return 400, {"error": "provider is not accepted: it is "
+                             "derived from the model; send model only"}
             model = (body or {}).get("model")
-            labels = {"zai/glm-5.3-flash": "GLM-5.3-Flash",
-                      "zai/glm-5.3": "GLM-5.3",
-                      "zai/glm-5.4": "GLM-5.4",
-                      "muse/muse-coding": "Muse Coding"}
+            labels = MODEL_LABELS
             if model not in labels:
                 return 400, {"error": f"model must be one of: "
-                             f"muse/muse-coding, zai/glm-5.3, "
-                             f"zai/glm-5.3-flash, zai/glm-5.4; "
-                             f"got {model!r}"}
+                             + ", ".join(sorted(labels))
+                             + f"; got {model!r}"}
             if state != "queued":
                 return 409, {"error": f"cannot set model on a session in state {state}"}
             doc["model"] = model
-            doc["provider"] = "pi"
+            doc["provider"] = MODEL_PROVIDERS[model]
             doc["model_label"] = labels[model]
         elif action == "start":
             if state != "queued":
@@ -226,6 +237,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"state": BACKEND.state(),
                              "sessions": list(BACKEND.sessions.values()),
                              "quota": QUOTA})
+        elif path == MOUNT + "api/models":
+            if not self._authorized():
+                return
+            self._send(200, {"models": MODELS_PAYLOAD})
         elif path == MOUNT + "api/state":
             if not self._authorized():
                 return

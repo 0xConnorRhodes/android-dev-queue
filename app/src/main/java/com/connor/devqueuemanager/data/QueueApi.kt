@@ -55,9 +55,15 @@ class QueueApi(
     }
 
     fun setModel(id: String, model: String) {
-        val body = JSONObject().put("model", model).put("provider", MODEL_PROVIDER)
+        // Model only: the server derives the provider from it and
+        // rejects any payload that carries a provider field.
+        val body = JSONObject().put("model", model)
         call("api/sessions/${Uri.encode(id)}/model", body)
     }
+
+    /** GET api/models: the single registry. Throws on failure; the
+     *  caller shows the raw error and there is no bundled fallback. */
+    fun getModels(): List<ModelOption> = ModelOption.parseList(call("api/models"))
 
     fun move(id: String, direction: String) {
         val body = JSONObject().put("direction", direction)

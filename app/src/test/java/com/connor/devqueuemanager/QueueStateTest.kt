@@ -1,5 +1,6 @@
 package com.connor.devqueuemanager
 
+import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.parseTarget
 import org.junit.Assert.assertEquals
@@ -158,6 +159,15 @@ class QueueStateTest {
         assertTrue(s.queued.isEmpty() && s.running.isEmpty() &&
             s.failed.isEmpty() &&
             s.finished.isEmpty() && s.reviewed.isEmpty())
+    }
+
+    @Test
+    fun modelOptionsParse() {
+        val models = ModelOption.parseList("""{"models": [
+          {"model": "muse/muse-coding", "label": "Muse Coding", "provider": "pi"},
+          {"model": "claude-opus-5-5", "label": "Claude Opus 5.5", "provider": "claudeAgent"}]}""")
+        assertEquals(2, models.size)
+        assertEquals("claudeAgent", models[1].provider)
     }
 
     @Test

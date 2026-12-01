@@ -69,6 +69,12 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     private val _quota = MutableStateFlow(QuotaUiState())
     val quota: StateFlow<QuotaUiState> = _quota.asStateFlow()
 
+    /** Model picker options, fetched from GET api/models. Empty
+     *  until a fetch lands; a failed fetch emits the raw error and
+     *  leaves it empty (no bundled fallback list). */
+    private val _models = MutableStateFlow<List<ModelOption>>(emptyList())
+    val models: StateFlow<List<ModelOption>> = _models.asStateFlow()
+
     /** Raw error messages (API codes + server text, network exceptions) -
      *  the snackbar text. Not sanitized anywhere. */
     private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -113,6 +119,17 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     fun refreshAll() {
         refresh()
         fetchQuota()
+        fetchModels()
+    }
+
+    fun fetchModels() {
+        scope.launch {
+            try {
+                _models.value = api.getModels()
+            } catch (e: Exception) {
+                _errors.tryEmit(e.message ?: e.toString())
+            }
+        }
     }
 
     /** GET api/state, persist + publish on success; on failure publish the

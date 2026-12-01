@@ -73,6 +73,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.QueueUiState
 import com.connor.devqueuemanager.data.QuotaUiState
@@ -107,6 +108,7 @@ fun QueueScreen(
     quota: QuotaUiState,
     errors: SharedFlow<String>,
     actions: QueueActions,
+    models: List<ModelOption> = emptyList(),
 ) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -155,7 +157,7 @@ fun QueueScreen(
                 }
             }
             is QueueUiState.Ready ->
-                QueueList(s.state, quota, actions, Modifier.weight(1f).fillMaxWidth())
+                QueueList(s.state, quota, actions, Modifier.weight(1f).fillMaxWidth(), models)
         }
         }
     }
@@ -227,6 +229,7 @@ fun QueueList(
     quota: QuotaUiState,
     actions: QueueActions,
     modifier: Modifier = Modifier,
+    models: List<ModelOption> = emptyList(),
 ) {
     // The queued order lives locally while a drag is in flight; a fresh
     // server state replaces it wholesale.
@@ -358,7 +361,7 @@ fun QueueList(
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                ModelDropdown(s, actions)
+                                ModelDropdown(s, actions, models)
                                 TextButton(onClick = { actions.startNow(s.id) }) { Text("Start now") }
                             }
                         }
@@ -673,17 +676,18 @@ private fun Badge(text: String) {
 }
 
 /** Model dropdown for a queued session. Selected value is the
- *  record's current model; picking another option POSTs it (the
- *  server sets provider pi alongside it). */
+ *  record's current model; picking another option POSTs the model
+ *  only (the server derives the provider). Options come from GET
+ *  api/models, fetched by the repository; there is no bundled list. */
 @Composable
-private fun ModelDropdown(s: Session, actions: QueueActions) {
+private fun ModelDropdown(s: Session, actions: QueueActions, models: List<ModelOption>) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }, modifier = Modifier.testTag("model-dropdown-${s.id}")) {
             Text("Model: ${s.modelLabel}")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            com.connor.devqueuemanager.data.MODEL_OPTIONS.forEach { (model, label) ->
+            models.forEach { (model, label) ->
                 DropdownMenuItem(
                     text = { Text(label) },
                     onClick = {

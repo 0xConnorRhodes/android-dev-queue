@@ -27,31 +27,30 @@ data class Session(
     val startRequested: Boolean = false,
 )
 
+// A record with no model field displays as the historical default.
+// This is a display default only, not a model list: the picker
+// options come from GET api/models (see ModelOption below).
 const val GLM_MODEL = "zai/glm-5.3-flash"
 const val GLM_LABEL = "GLM-5.3-Flash"
-const val GLM53_MODEL = "zai/glm-5.3"
-const val GLM53_LABEL = "GLM-5.3"
-const val GLM54_MODEL = "zai/glm-5.4"
-const val GLM54_LABEL = "GLM-5.4"
-const val MUSE_MODEL = "muse/muse-coding"
-const val MUSE_LABEL = "Muse Coding"
-const val MODEL_PROVIDER = "pi"
-
-/** Dropdown options in order: (model, label). All use provider pi. */
-val MODEL_OPTIONS: List<Pair<String, String>> = listOf(
-    MUSE_MODEL to MUSE_LABEL,
-    GLM_MODEL to GLM_LABEL,
-    GLM53_MODEL to GLM53_LABEL,
-    GLM54_MODEL to GLM54_LABEL,
-)
 
 /** Display label for a model id; missing is GLM, unknown shows itself. */
 fun modelLabelFor(model: String?): String = when (model) {
     null, "", GLM_MODEL -> GLM_LABEL
-    MUSE_MODEL -> MUSE_LABEL
-    GLM53_MODEL -> GLM53_LABEL
-    GLM54_MODEL -> GLM54_LABEL
     else -> model
+}
+
+/** One entry of GET api/models: the server registry row. */
+data class ModelOption(val model: String, val label: String, val provider: String) {
+    companion object {
+        fun parseList(json: String): List<ModelOption> {
+            val arr = JSONObject(json).getJSONArray("models")
+            return (0 until arr.length()).map { i ->
+                val m = arr.getJSONObject(i)
+                ModelOption(m.getString("model"), m.getString("label"),
+                            m.getString("provider"))
+            }
+        }
+    }
 }
 
 /** GET api/state, everything the web page renders. */
