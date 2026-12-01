@@ -112,6 +112,10 @@ assert data["settled_threads"] == [f"t-clear-{run}"], data["settled_threads"]
 print("e2e: ok - both failed closed, thread settled, finished untouched")
 PY
 e2e_wait_gone "E2E Clear Two $RUN_ID" 10
+# Relaunch to a known scroll position (top), then the finished
+# record is reachable by scrolling down.
+adb_e shell am force-stop "$PKG"
+DQ_LAUNCH
 e2e_scroll_to_text "E2E Clear Finished $RUN_ID" 12
 e2e_screenshot 01-after-clear
 e2e_assert_status_bar_legible "$E2E_OUT/01-after-clear.png" after-clear
