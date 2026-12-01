@@ -14,8 +14,13 @@ ReasonAndThread expand Failed first) and the e2e failed
 scenario (fresh launch: heading with count visible, cards not
 shown until the heading is tapped, then the usual reason and
 detail checks) and the collapsible scenario (cold start now
-asserts Failed collapsed alongside Reviewed), in folded and
-unfolded postures.
+asserts Failed collapsed alongside Reviewed). Phone-class runs
+of both scenarios pass end to end. On the fold AVD the
+collapsed cold-start screenshot and tap-to-expand checks
+passed on every run, but full fold runs were cut short by
+uiautomator dump failures under parallel host load, at
+pre-existing checkpoints that varied by run, so the fold
+posture legs are unverified for this change.
 
 * Model picker comes from the server registry
 <2026-11-30 Mon>
