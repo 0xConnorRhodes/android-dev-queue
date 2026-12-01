@@ -1,3 +1,19 @@
+* Clear the whole Failed group with a long-press (v20)
+<2026-12-01 Tue>
+
+Long-pressing the Failed section header opens a confirmation
+dialog that says how many failed sessions will be cleared and
+that clearing settles their dev sessions and removes the records
+from the list. Confirming loops the new per-record close route
+on the queue API (POST /api/sessions/<id>/close, Failed records
+only): each record closes with the same lifecycle as the daemon
+CLI close, and the daemon settles and archives its thread on its
+next poll, retrying until that lands; a record whose thread is
+already gone still closes. A close that fails does not stop the
+rest, and its raw server error shows in the usual snackbar.
+Cancelling changes nothing. Other section headers have no
+long-press action.
+
 * Failed section starts collapsed on a cold start (v19)
 <2026-12-01 Tue>
 

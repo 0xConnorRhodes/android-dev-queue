@@ -2,6 +2,7 @@ package com.connor.devqueuemanager
 
 import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QueueState
+import com.connor.devqueuemanager.data.clearFailedSessions
 import com.connor.devqueuemanager.data.parseTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -168,6 +169,19 @@ class QueueStateTest {
           {"model": "claude-opus-5-5", "label": "Claude Opus 5.5", "provider": "claudeAgent"}]}""")
         assertEquals(2, models.size)
         assertEquals("claudeAgent", models[1].provider)
+    }
+
+    @Test
+    fun clearFailedContinuesPastFailures() {
+        val errors = mutableListOf<String>()
+        val closed = clearFailedSessions(listOf("a", "b", "c"),
+            close = { id -> if (id == "b") throw RuntimeException("HTTP 409: boom") },
+            onError = { errors.add(it) })
+        assertEquals(listOf("a", "c"), closed)
+        assertEquals(listOf("HTTP 409: boom"), errors)
+        assertEquals(emptyList<String>(), clearFailedSessions(emptyList(),
+            close = { throw RuntimeException("must not run") },
+            onError = { errors.add(it) }))
     }
 
     @Test

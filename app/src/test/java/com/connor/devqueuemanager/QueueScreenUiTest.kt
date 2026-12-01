@@ -88,6 +88,7 @@ class QueueScreenUiTest {
         override fun reorder(order: List<String>) { calls.add("reorder:$order") }
         override fun setModel(id: String, model: String) { calls.add("model:$id:$model") }
         override fun startNow(id: String) { calls.add("start:$id") }
+        override fun clearFailed(ids: List<String>) { calls.add("clearFailed:$ids") }
     }
 
     private fun state(
@@ -295,6 +296,40 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         assertTrue(exists(reason))
         assertTrue(exists("thread t-x1"))
+    }
+
+    @Test
+    fun longPressFailedHeaderClearDialogCancelAndConfirm() {
+        val actions = setContent(QueueUiState.Ready(state(
+            running = listOf(session("r1", "Beta work", section = "running")),
+            failed = listOf(
+                session("x1", "Epsilon broke", section = "failed", label = "failed"),
+                session("x2", "Zeta broke", section = "failed", label = "failed"),
+            ),
+        )))
+        // Long-press on another header does nothing.
+        scrollTo("Running")
+        rule.onNodeWithTag("section-header-Running").performTouchInput { longClick() }
+        rule.waitForIdle()
+        assertTrue(!exists("Clear failed sessions?"))
+        assertTrue(actions.calls.isEmpty())
+        // Long-press Failed: dialog says how many and what clearing does.
+        scrollTo("Failed")
+        rule.onNodeWithTag("section-header-Failed").performTouchInput { longClick() }
+        rule.waitForIdle()
+        assertTrue(exists("Clear failed sessions?"))
+        assertTrue(exists("Clear 2 failed sessions? Clearing settles their dev sessions and removes the records from the list."))
+        // Cancel: nothing changes.
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertTrue(!exists("Clear failed sessions?"))
+        assertTrue(actions.calls.isEmpty())
+        // Confirm: every failed id is cleared, in list order.
+        rule.onNodeWithTag("section-header-Failed").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Clear").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("clearFailed:[x1, x2]"), actions.calls)
     }
 
     @Test

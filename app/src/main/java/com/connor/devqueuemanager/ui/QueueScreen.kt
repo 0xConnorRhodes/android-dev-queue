@@ -34,6 +34,9 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -100,6 +103,7 @@ interface QueueActions {
     fun reorder(order: List<String>)
     fun setModel(id: String, model: String)
     fun startNow(id: String)
+    fun clearFailed(ids: List<String>)
 }
 
 @Composable
@@ -245,6 +249,31 @@ fun QueueList(
     var failedOpen by rememberSaveable { mutableStateOf(false) }
     var finishedOpen by rememberSaveable { mutableStateOf(true) }
     var reviewedOpen by rememberSaveable { mutableStateOf(false) }
+    var clearFailedOpen by remember { mutableStateOf(false) }
+
+    if (clearFailedOpen) {
+        AlertDialog(
+            onDismissRequest = { clearFailedOpen = false },
+            title = { Text("Clear failed sessions?") },
+            text = {
+                Text(
+                    "Clear ${state.failed.size} failed " +
+                        (if (state.failed.size == 1) "session" else "sessions") +
+                        "? Clearing settles their dev sessions and " +
+                        "removes the records from the list.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearFailedOpen = false
+                    actions.clearFailed(state.failed.map { it.id })
+                }) { Text("Clear") }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearFailedOpen = false }) { Text("Cancel") }
+            },
+        )
+    }
 
     // Drag-to-reorder state, shared across queued items (hoisted: state must
     // not be created inside the LazyListScope builder).
@@ -391,7 +420,9 @@ fun QueueList(
         // heading, no empty placeholder. state.failed comes straight
         // from the server display_status via api/state.
         if (state.failed.isNotEmpty()) {
-            sectionHeader("Failed", state.failed.size, failedOpen) { failedOpen = !failedOpen }
+            sectionHeader("Failed", state.failed.size, failedOpen,
+                onToggle = { failedOpen = !failedOpen },
+                onLongPress = { clearFailedOpen = true })
             if (failedOpen) {
                 items(state.failed, key = { "fail-${it.id}" }) { s ->
                     SessionCard(
@@ -438,10 +469,12 @@ fun QueueList(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 private fun LazyListScope.sectionHeader(
     title: String,
     count: Int,
     expanded: Boolean,
+    onLongPress: (() -> Unit)? = null,
     onToggle: () -> Unit,
 ) {
     item(key = "section-$title") {
@@ -455,7 +488,11 @@ private fun LazyListScope.sectionHeader(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onToggle)
+                    .then(
+                        if (onLongPress != null) Modifier.combinedClickable(
+                            onClick = onToggle, onLongClick = onLongPress)
+                        else Modifier.clickable(onClick = onToggle)
+                    )
                     .testTag("section-header-$title")
                     .padding(vertical = 4.dp),
             ) {

@@ -57,6 +57,7 @@ class Backend:
         self.enabled = True
         self.token_reset = None
         self.sessions = {}  # id -> clean-shaped dict (insertion ordered)
+        self.settled_threads = []  # thread ids the close action settled
 
     # ---- shaping (mirrors app.py state()) ----
     def state(self):
@@ -114,6 +115,18 @@ class Backend:
             else:
                 doc["resume_requested"] = False
                 doc["display_label"] = ""
+        elif action == "close":
+            # Mirrors the real close route (can_close /
+            # apply_close): Failed records only, state closed +
+            # settled, so the record leaves every section. The
+            # settled thread ids are recorded for scenario checks.
+            if doc["display_section"] != "failed":
+                return 409, {"error": f"cannot close a session in state {state}"}
+            doc["state"] = "closed"
+            doc["display_section"] = "hidden"
+            doc["display_label"] = ""
+            if doc.get("thread_id"):
+                self.settled_threads.append(doc["thread_id"])
         elif action == "cancel":
             if state != "queued":
                 return 409, {"error": f"cannot cancel a session in state {state}"}
@@ -236,6 +249,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/__state":
             self._send(200, {"state": BACKEND.state(),
                              "sessions": list(BACKEND.sessions.values()),
+                             "settled_threads": BACKEND.settled_threads,
                              "quota": QUOTA})
         elif path == MOUNT + "api/models":
             if not self._authorized():

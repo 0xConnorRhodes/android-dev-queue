@@ -114,6 +114,26 @@ data class QueueState(
     }
 }
 
+/** Bulk-clear the Failed group: close every id in order, continue
+ *  past individual failures, and report each failure's raw text
+ *  through [onError]. Returns the ids that closed successfully. */
+fun clearFailedSessions(
+    ids: List<String>,
+    close: (String) -> Unit,
+    onError: (String) -> Unit,
+): List<String> {
+    val closed = mutableListOf<String>()
+    for (id in ids) {
+        try {
+            close(id)
+            closed.add(id)
+        } catch (e: Exception) {
+            onError(e.message ?: e.toString())
+        }
+    }
+    return closed
+}
+
 /** The target input lives in the UI as text; parse + range check together.
  *  Returns null when the text is not a number in 0..10 (server range). */
 fun parseTarget(text: String): Int? =

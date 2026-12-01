@@ -33,6 +33,13 @@ the only actor that launches or stops anything.
   shows the full fail reason and the thread id. A failed record
   stays here until it is closed or retried (both close the record,
   which then shows as a finished round); nothing auto-hides it.
+  Long-pressing the Failed header opens a confirmation dialog to
+  clear the whole group: confirming loops the per-record close
+  route (POST /api/sessions/<id>/close) over every failed record;
+  each closes with settle semantics (the daemon settles and
+  archives its thread on its next poll), so the records leave the
+  list at once. A failed close does not stop the rest and its raw
+  error shows in the snackbar; cancelling changes nothing.
 - Finished sessions with "completed <ts>" + Mark reviewed.
 - Reviewed section, dimmed, with a count in the header; hidden when
   empty; Unreview per entry.
