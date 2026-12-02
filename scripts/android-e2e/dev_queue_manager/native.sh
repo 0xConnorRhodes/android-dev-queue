@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# dev_queue_manager native sessions: engine badges, the detail screen
+# (brief, worker status, needs input, review log, run log), posture
+# screenshots, and the watcher notifications with their deep link.
+# Runs against the LOCAL API double (env.sh/backend.py, in-memory,
+# never the production queue).
+#
+# Notification leg: the watcher service polls every 60s in
+# production; the scenario restarts it with a 3s poll via its
+# poll_ms intent extra (root shell on the emulator can start the
+# non-exported service), then drives transitions through reseeds:
+# running -> finished, a needs-input question, an escalation. Each
+# must post exactly its notification, and tapping the finished
+# notification must open that session's detail.
+. "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+
+PKG="${E2E_PKG:?}"
+RUN_ID=$(date +%s)
+N1="n1-$RUN_ID"
+
+dq_start_backend
+adb_e shell am force-stop "$PKG"
+adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+
+seed_native() {
+    # $1 = state, $2 = display_section, $3 = needs_input question ("" = none),
+    # $4 = escalated_at ("" = none), $5 = finished_at ("" = null)
+    local seed
+    seed=$(python3 - "$N1" "$1" "$2" "$3" "$4" "$5" <<'PY'
+import json, sys
+nid, state, section, question, escalated, finished = sys.argv[1:7]
+def s(id, **kw):
+    base = dict(id=id, title="", env="host-c", state="queued", parked=False,
+                position=0, branch="", scopes=[], external=False,
+                display_section="queued", display_label="",
+                finished_at=None, reviewed_at=None)
+    base.update(kw)
+    return base
+native = s(nid, title=f"E2E Native Probe {nid}", env="host-a",
+           state=state, branch="native/probe",
+           scopes=["the queue daemon"], display_section=section,
+           display_label="working" if section == "running" else "",
+           engine="muse-native", brief="Build the native thing",
+           worker_status={"summary": "half done",
+                          "updated_at": "2026-12-02T10:00:00Z"},
+           review_rounds=1,
+           review_log=[{"round": 1, "at": "2026-12-02T11:00:00Z",
+                        "result": "defects", "defects": ["bug A"],
+                        "note": "fix it"}],
+           run_log=[{"at": "2026-12-02T10:30:00Z", "command": "pytest -q",
+                     "rc": 0, "output_tail": "78 passed"}],
+           needs_input=({"question": question,
+                         "at": "2026-12-02T12:30:00Z"} if question else None),
+           escalated_at=escalated or None,
+           finished_at=finished or None)
+pi = s(f"p1-{nid}", title=f"E2E Pi Probe {nid}", position=10,
+       branch="t3/pi-probe")
+print(json.dumps({"target": 3, "enabled": True, "token_reset": None,
+                  "sessions": [native, pi]}))
+PY
+)
+    DQ_SEED "$seed"
+}
+
+wait_notification() {
+    # $1 = title text to find in the notification record
+    for _ in $(seq 1 40); do
+        if adb_e shell dumpsys notification --noredact 2>/dev/null | grep -q "$1"; then
+            return 0
+        fi
+        sleep 3
+    done
+    echo "e2e: notification '$1' never posted" >&2
+    return 1
+}
+
+# --- leg 1: badges + detail + postures --------------------------------------
+seed_native running running "" "" ""
+DQ_LAUNCH
+e2e_wait_text "E2E Pi Probe $N1" 15
+e2e_assert_text "Pi"
+e2e_scroll_to_text "E2E Native Probe $N1" 12
+e2e_assert_text "Native"
+e2e_scroll_to_text "Full detail" 12
+e2e_tap_text "Full detail"
+e2e_wait_text "Build the native thing" 15
+e2e_assert_text "half done"
+e2e_assert_text "Rounds: 1"
+e2e_assert_text "bug A"
+e2e_assert_text "78 passed"
+e2e_screenshot 01-native-detail
+e2e_assert_status_bar_legible "$E2E_OUT/01-native-detail.png" native-detail
+e2e_tap_text "Back"
+e2e_wait_text "E2E Native Probe $N1" 15
+
+FOLD_DISPLAYS=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -c "^Display ")
+STATE=$(adb_e shell cmd device_state print-state 2>/dev/null | tr -dc '0-9')
+if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
+    adb_e emu fold; sleep 5
+    e2e_scroll_up_to_text "Dev session queue" 6
+    e2e_wait_text "E2E Pi Probe $N1" 15
+    e2e_screenshot_matching_display 02-list-folded
+    e2e_assert_status_bar_legible "$E2E_OUT/02-list-folded.png" list-folded
+    adb_e emu unfold; sleep 5
+    e2e_wait_text "E2E Pi Probe $N1" 15
+    e2e_screenshot_matching_display 03-list-unfolded
+    e2e_assert_status_bar_legible "$E2E_OUT/03-list-unfolded.png" list-unfolded
+fi
+
+# --- leg 2: watcher notifications + deep link --------------------------------
+# Shorten the watcher poll to 3s for the scenario (root shell can
+# start the non-exported service on the emulator).
+adb_e root >/dev/null 2>&1 || true
+sleep 2
+adb_e shell am start-foreground-service -n "$PKG/.notify.SessionWatchService" \
+    --el poll_ms 3000 >/dev/null 2>&1 || \
+    echo "e2e: could not shorten watcher poll; legs wait on the 60s poll"
+# Baseline: the watcher has seen n1 running since leg 1. Go home so
+# the app is backgrounded (foreground changes are not notified).
+adb_e shell input keyevent 3
+sleep 4
+
+seed_native finished finished "" "" "2026-12-02T15:00:00Z"
+wait_notification "Session finished"
+# Tap the notification: it must open n1's detail screen.
+adb_e shell cmd statusbar expand-notifications
+sleep 2
+e2e_tap_text "Session finished"
+e2e_wait_text "Build the native thing" 20
+e2e_screenshot 04-notification-deep-link
+adb_e shell input keyevent 3
+sleep 4
+
+seed_native running running "Which host?" "" ""
+wait_notification "Session needs input"
+adb_e shell input keyevent 3
+sleep 2
+
+seed_native running running "Which host?" "2026-12-02T13:00:00Z" ""
+wait_notification "Session escalated"
+
+echo "e2e: PASS, native (badges, detail, postures, notifications, deep link)"

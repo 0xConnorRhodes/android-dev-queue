@@ -195,4 +195,56 @@ class QueueStateTest {
         assertNull(parseTarget("abc"))
         assertNull(parseTarget("3.5"))
     }
+
+    @Test
+    fun nativeSessionFieldsParse() {
+        val s = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [],
+          "running": [{"id": "n1", "title": "Native task", "env": "host-a",
+            "state": "running", "position": 0, "branch": "native/x",
+            "scopes": ["the queue daemon"], "external": false,
+            "display_section": "running", "display_label": "working",
+            "engine": "muse-native", "brief": "Build the thing",
+            "worker_status": {"summary": "half done", "updated_at": "2026-12-02T10:00:00Z"},
+            "review_rounds": 2,
+            "review_log": [{"round": 1, "at": "2026-12-02T11:00:00Z",
+              "result": "defects", "defects": ["bug A"], "note": "fix it"},
+              {"round": 2, "at": "2026-12-02T12:00:00Z",
+              "result": "pass", "defects": [], "note": null}],
+            "needs_input": {"question": "Which host?", "at": "2026-12-02T12:30:00Z"},
+            "run_log": [{"at": "2026-12-02T10:30:00Z", "command": "pytest -q",
+              "rc": 0, "output_tail": "78 passed"}],
+            "escalated_at": "2026-12-02T13:00:00Z",
+            "finished_at": null, "reviewed_at": null}],
+          "finished": [], "reviewed": [], "token_reset": null}""")
+        val n = s.running.single()
+        assertEquals("muse-native", n.engine)
+        assertEquals("Native", n.engineLabel)
+        assertTrue(n.isNative)
+        assertEquals("Build the thing", n.brief)
+        assertEquals("half done", n.workerStatusSummary)
+        assertEquals("2026-12-02T10:00:00Z", n.workerStatusAt)
+        assertEquals(2, n.reviewRounds)
+        assertEquals(2, n.reviewLog.size)
+        assertEquals("defects", n.reviewLog[0].result)
+        assertEquals(listOf("bug A"), n.reviewLog[0].defects)
+        assertEquals("fix it", n.reviewLog[0].note)
+        assertEquals("pass", n.reviewLog[1].result)
+        assertNull(n.reviewLog[1].note)
+        assertEquals("Which host?", n.needsInputQuestion)
+        assertEquals("2026-12-02T12:30:00Z", n.needsInputAt)
+        assertEquals(1, n.runLog.size)
+        assertEquals("pytest -q", n.runLog[0].command)
+        assertEquals(0, n.runLog[0].rc)
+        assertEquals("78 passed", n.runLog[0].outputTail)
+        assertEquals("2026-12-02T13:00:00Z", n.escalatedAt)
+        // A record with no engine field is a Pi session.
+        val p = QueueState.parse(sample).queued[0]
+        assertEquals("pi", p.engine)
+        assertEquals("Pi", p.engineLabel)
+        assertTrue(!p.isNative)
+        assertNull(p.workerStatusSummary)
+        assertTrue(p.reviewLog.isEmpty())
+        assertTrue(p.runLog.isEmpty())
+    }
 }

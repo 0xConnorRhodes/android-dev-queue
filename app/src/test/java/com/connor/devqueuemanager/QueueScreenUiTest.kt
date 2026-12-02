@@ -584,4 +584,67 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         assertEquals(listOf("refreshAll"), recording!!.calls)
     }
+
+    @Test
+    fun nativeDetailShowsWorkerReviewAndRunLog() {
+        val native = Session(
+            id = "n1", title = "Native task", env = "host-a",
+            state = "running", branch = "native/x",
+            scopes = listOf("the queue daemon"), external = false,
+            displaySection = "running", displayLabel = "working",
+            finishedAt = null, reviewedAt = null,
+            engine = "muse-native", brief = "Build the thing",
+            workerStatusSummary = "half done",
+            workerStatusAt = "2026-12-02T10:00:00Z",
+            reviewRounds = 1,
+            reviewLog = listOf(
+                com.connor.devqueuemanager.data.ReviewLogEntry(
+                    round = 1, at = "2026-12-02T11:00:00Z",
+                    result = "defects", defects = listOf("bug A"),
+                    note = "fix it")),
+            runLog = listOf(
+                com.connor.devqueuemanager.data.RunLogEntry(
+                    at = "2026-12-02T10:30:00Z", command = "pytest -q",
+                    rc = 0, outputTail = "78 passed")),
+            needsInputQuestion = "Which host?",
+            needsInputAt = "2026-12-02T12:30:00Z",
+        )
+        setContent(QueueUiState.Ready(state(running = listOf(native))))
+        // Engine badge is on the card (scroll it into the viewport first).
+        scrollTo("Native task")
+        assertTrue(exists("Native"))
+        scrollTo("Full detail").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("session-detail").assertExists()
+        assertTrue(exists("Build the thing"))
+        assertTrue(exists("half done"))
+        assertTrue(exists("Which host?"))
+        assertTrue(exists("Rounds: 1"))
+        assertTrue(exists("• bug A"))
+        assertTrue(exists("$ pytest -q"))
+        assertTrue(exists("78 passed"))
+        // Back returns to the list.
+        rule.onNodeWithText("Back").performClick()
+        rule.waitForIdle()
+        scrollTo("Native task").assertExists()
+    }
+
+    @Test
+    fun detailOpensFromOpenSessionId() {
+        val native = session("n9", "Deep linked").copy(
+            engine = "muse-native", brief = "From a notification")
+        val actions = RecordingActions()
+        recording = actions
+        rule.setContent {
+            QueueScreen(
+                ui = QueueUiState.Ready(state(running = listOf(native))),
+                quota = QuotaUiState(), errors = MutableSharedFlow(),
+                actions = actions,
+                openSessionId = "n9",
+            )
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("session-detail").assertExists()
+        assertTrue(exists("From a notification"))
+    }
 }

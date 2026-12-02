@@ -75,6 +75,15 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     private val _models = MutableStateFlow<List<ModelOption>>(emptyList())
     val models: StateFlow<List<ModelOption>> = _models.asStateFlow()
 
+    /** A session id whose detail the screen should open (a
+     *  notification tap, delivered by MainActivity on cold start and
+     *  onNewIntent). The screen consumes and clears it. */
+    private val _pendingDetail = MutableStateFlow<String?>(null)
+    val pendingDetail: StateFlow<String?> = _pendingDetail.asStateFlow()
+
+    fun openSession(id: String) { _pendingDetail.value = id }
+    fun clearPendingDetail() { _pendingDetail.value = null }
+
     /** Raw error messages (API codes + server text, network exceptions) -
      *  the snackbar text. Not sanitized anywhere. */
     private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -205,29 +214,60 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
         append("}")
     }
 
-    private fun sessionsToJson(list: List<Session>): String = list.joinToString(",", "[", "]") { s ->
-        buildString {
-            append('{')
-            append("\"id\":").append(JSONObject.quote(s.id)).append(',')
-            append("\"title\":").append(JSONObject.quote(s.title)).append(',')
-            append("\"env\":").append(JSONObject.quote(s.env)).append(',')
-            append("\"state\":").append(JSONObject.quote(s.state)).append(',')
-            append("\"parked\":").append(s.parked).append(',')
-            append("\"resume_requested\":").append(s.resumeRequested).append(',')
-            append("\"branch\":").append(JSONObject.quote(s.branch)).append(',')
-            append("\"scopes\":").append(s.scopes.joinToString(",", "[", "]") { JSONObject.quote(it) }).append(',')
-            append("\"external\":").append(s.external).append(',')
-            append("\"display_section\":").append(JSONObject.quote(s.displaySection)).append(',')
-            append("\"display_label\":").append(JSONObject.quote(s.displayLabel)).append(',')
-            append("\"fail_reason\":").append(s.failReason?.let { JSONObject.quote(it) } ?: "null").append(',')
-            append("\"thread_id\":").append(s.threadId?.let { JSONObject.quote(it) } ?: "null").append(',')
-            append("\"finished_at\":").append(s.finishedAt?.let { JSONObject.quote(it) } ?: "null").append(',')
-            append("\"reviewed_at\":").append(s.reviewedAt?.let { JSONObject.quote(it) } ?: "null").append(',')
-            append("\"model\":").append(JSONObject.quote(s.model)).append(',')
-            append("\"model_label\":").append(JSONObject.quote(s.modelLabel)).append(',')
-            append("\"start_requested\":").append(s.startRequested)
-            append('}')
+    private fun sessionsToJson(list: List<Session>): String {
+        val arr = org.json.JSONArray()
+        for (s in list) {
+            val o = JSONObject()
+            o.put("id", s.id)
+            o.put("title", s.title)
+            o.put("env", s.env)
+            o.put("state", s.state)
+            o.put("parked", s.parked)
+            o.put("resume_requested", s.resumeRequested)
+            o.put("branch", s.branch)
+            o.put("scopes", org.json.JSONArray(s.scopes))
+            o.put("external", s.external)
+            o.put("display_section", s.displaySection)
+            o.put("display_label", s.displayLabel)
+            o.put("fail_reason", s.failReason ?: JSONObject.NULL)
+            o.put("thread_id", s.threadId ?: JSONObject.NULL)
+            o.put("finished_at", s.finishedAt ?: JSONObject.NULL)
+            o.put("reviewed_at", s.reviewedAt ?: JSONObject.NULL)
+            o.put("model", s.model)
+            o.put("model_label", s.modelLabel)
+            o.put("start_requested", s.startRequested)
+            o.put("engine", s.engine)
+            o.put("brief", s.brief)
+            if (s.workerStatusSummary != null || s.workerStatusAt != null) {
+                o.put("worker_status", JSONObject()
+                    .put("summary", s.workerStatusSummary ?: JSONObject.NULL)
+                    .put("updated_at", s.workerStatusAt ?: JSONObject.NULL))
+            }
+            o.put("review_rounds", s.reviewRounds)
+            o.put("review_log", org.json.JSONArray().apply {
+                for (e in s.reviewLog) put(JSONObject()
+                    .put("round", e.round)
+                    .put("at", e.at ?: JSONObject.NULL)
+                    .put("result", e.result)
+                    .put("defects", org.json.JSONArray(e.defects))
+                    .put("note", e.note ?: JSONObject.NULL))
+            })
+            o.put("run_log", org.json.JSONArray().apply {
+                for (e in s.runLog) put(JSONObject()
+                    .put("at", e.at ?: JSONObject.NULL)
+                    .put("command", e.command)
+                    .put("rc", e.rc ?: JSONObject.NULL)
+                    .put("output_tail", e.outputTail))
+            })
+            if (s.needsInputQuestion != null) {
+                o.put("needs_input", JSONObject()
+                    .put("question", s.needsInputQuestion)
+                    .put("at", s.needsInputAt ?: JSONObject.NULL))
+            }
+            o.put("escalated_at", s.escalatedAt ?: JSONObject.NULL)
+            arr.put(o)
         }
+        return arr.toString()
     }
 
     /** Every write action POSTs, then reloads state regardless of outcome

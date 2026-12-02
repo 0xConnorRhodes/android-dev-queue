@@ -16,6 +16,9 @@ class QueueViewModel(app: Application) : AndroidViewModel(app), QueueActions {
     val quota: StateFlow<QuotaUiState> = repo.quota
     val models: StateFlow<List<ModelOption>> = repo.models
     val errors: SharedFlow<String> = repo.errors
+    val pendingDetail: StateFlow<String?> = repo.pendingDetail
+
+    fun clearPendingDetail() = repo.clearPendingDetail()
 
     override fun refreshAll() = repo.refreshAll()
     override fun refresh() = repo.refresh()

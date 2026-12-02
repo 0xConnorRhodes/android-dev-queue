@@ -9,6 +9,15 @@ import com.connor.devqueuemanager.data.QueueRepository
 class QueueApp : Application() {
     val repo: QueueRepository by lazy { QueueRepository(this) }
 
+    companion object {
+        /** True while any activity is started. The queue watcher
+         *  skips posting notifications then: the change is already
+         *  on screen. */
+        @Volatile var inForeground: Boolean = false
+
+        fun get(app: Application): QueueApp = app as QueueApp
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Debug builds only: flag main-thread disk IO in logcat
@@ -33,13 +42,15 @@ class QueueApp : Application() {
         // design: the endpoint is undocumented).
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                inForeground = true
                 // Queue state + GLM quota, one fetch each per trigger.
                 repo.refreshAll()
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                inForeground = false
             }
         })
     }
 
-    companion object {
-        fun get(app: Application): QueueApp = app as QueueApp
-    }
 }

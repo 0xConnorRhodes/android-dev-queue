@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -70,6 +72,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -113,8 +116,20 @@ fun QueueScreen(
     errors: SharedFlow<String>,
     actions: QueueActions,
     models: List<ModelOption> = emptyList(),
+    openSessionId: String? = null,
+    onOpenSessionConsumed: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
+    // The session whose detail is open (card tap or a notification
+    // tap delivered through openSessionId). Saveable so a fold or
+    // theme recreation keeps the detail open.
+    var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(openSessionId) {
+        if (openSessionId != null) {
+            detailId = openSessionId
+            onOpenSessionConsumed()
+        }
+    }
     LaunchedEffect(Unit) {
         // Raw error text straight from the API / network stack, the same
         // content the web page alert()s. No friendly rewriting.
@@ -160,8 +175,24 @@ fun QueueScreen(
                     }
                 }
             }
-            is QueueUiState.Ready ->
-                QueueList(s.state, quota, actions, Modifier.weight(1f).fillMaxWidth(), models)
+            is QueueUiState.Ready -> {
+                val detail = detailId?.let { id ->
+                    s.state.allSessions().firstOrNull { it.id == id }
+                }
+                if (detail != null) {
+                    SessionDetail(
+                        detail, actions,
+                        onBack = { detailId = null },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                } else {
+                    QueueList(
+                        s.state, quota, actions,
+                        Modifier.weight(1f).fillMaxWidth(), models,
+                        onOpenDetail = { detailId = it },
+                    )
+                }
+            }
         }
         }
     }
@@ -234,6 +265,7 @@ fun QueueList(
     actions: QueueActions,
     modifier: Modifier = Modifier,
     models: List<ModelOption> = emptyList(),
+    onOpenDetail: (String) -> Unit = {},
 ) {
     // The queued order lives locally while a drag is in flight; a fresh
     // server state replaces it wholesale.
@@ -369,6 +401,7 @@ fun QueueList(
                             actions.reorder(queued.map { it.id })
                         }
                     },
+                    onOpenDetail = onOpenDetail,
                     actions = {
                         if (s.parked) {
                             TextButton(onClick = { actions.resume(s.id) }) { Text("Resume") }
@@ -409,6 +442,7 @@ fun QueueList(
                 SessionCard(
                     s,
                     dimmed = false,
+                    onOpenDetail = onOpenDetail,
                     actions = {
                         TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
                     },
@@ -428,6 +462,7 @@ fun QueueList(
                     SessionCard(
                         s,
                         dimmed = false,
+                        onOpenDetail = onOpenDetail,
                         actions = {
                             TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
                         },
@@ -445,6 +480,7 @@ fun QueueList(
                 SessionCard(
                     s,
                     dimmed = false,
+                    onOpenDetail = onOpenDetail,
                     actions = {
                         TextButton(onClick = { actions.review(s.id) }) { Text("Mark reviewed") }
                     },
@@ -459,6 +495,7 @@ fun QueueList(
                     SessionCard(
                         s,
                         dimmed = true,
+                        onOpenDetail = onOpenDetail,
                         actions = {
                             TextButton(onClick = { actions.unreview(s.id) }) { Text("Unreview") }
                         },
@@ -531,6 +568,7 @@ private fun LazyItemScope.QueuedCard(
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
+    onOpenDetail: (String) -> Unit = {},
     actions: @Composable RowScope.() -> Unit,
 ) {
     val dragging = dragId == s.id
@@ -565,7 +603,7 @@ private fun LazyItemScope.QueuedCard(
         // onDragStart is the long-press), so the card's own long-press
         // copy is disabled here to avoid copying twice.
         SessionCard(s, dimmed = s.parked, dragHandle = true, actions = actions,
-            copyOnLongPress = false)
+            copyOnLongPress = false, onOpenDetail = onOpenDetail)
     }
 }
 
@@ -586,10 +624,12 @@ fun SessionCard(
     dragHandle: Boolean = false,
     actions: (@Composable RowScope.() -> Unit)? = null,
     copyOnLongPress: Boolean = true,
+    onOpenDetail: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val badges = buildList {
         if (s.external) add("external")
+        add(s.engineLabel)
         if (s.parked) add("Parked")
         if (s.displayLabel.isNotBlank() && !(s.parked && s.displayLabel == "Parked")) add(s.displayLabel)
         // The model powering the session, on every card in every section.
@@ -693,6 +733,9 @@ fun SessionCard(
                     actions()
                 }
             }
+            if (onOpenDetail != null) {
+                TextButton(onClick = { onOpenDetail(s.id) }) { Text("Full detail") }
+            }
         }
     }
 }
@@ -790,4 +833,153 @@ private fun ControlsCard(state: QueueState, actions: QueueActions) {
             }
         }
     }
+}
+
+/** The full detail for one session: everything the record carries
+ *  that the card does not show. For native sessions that is the
+ *  brief, the worker's status, the needs-input question, the
+ *  escalation flag, the manager's review rounds and log, and the
+ *  host run log. Opened from a card's Full detail button or by a
+ *  notification tap (deep link). The reviewed flow is unchanged:
+ *  Mark reviewed / Unreview POST the same actions as the cards. */
+@Composable
+fun SessionDetail(
+    s: Session,
+    actions: QueueActions,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .verticalScroll(rememberScrollState())
+            .testTag("session-detail"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        TextButton(onClick = onBack) { Text("Back") }
+        Text(s.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Badge(s.engineLabel)
+            Badge(s.modelLabel)
+            if (s.displayLabel.isNotBlank()) Badge(s.displayLabel)
+            if (s.external) Badge("external")
+            if (s.parked) Badge("Parked")
+        }
+        val meta = listOf(s.env, s.branch, s.scopes.joinToString(", "))
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
+        if (meta.isNotBlank()) {
+            Text(meta, fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("State: ${s.state}", fontSize = 13.sp)
+        s.finishedAt?.let { Text("Finished: $it", fontSize = 12.sp) }
+        s.reviewedAt?.let { Text("Reviewed: $it", fontSize = 12.sp) }
+
+        if (s.escalatedAt != null) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = warnBg(),
+                border = BorderStroke(1.dp, warnBorder()),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    "Escalated at ${s.escalatedAt}: the session hit " +
+                        "the review round limit and is paused for review.",
+                    color = warnText(),
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+        }
+
+        if (s.needsInputQuestion != null) {
+            DetailSection("Needs input")
+            Text(s.needsInputQuestion, fontWeight = FontWeight.SemiBold)
+            s.needsInputAt?.let {
+                Text("Asked: $it", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        if (s.brief.isNotBlank()) {
+            DetailSection("Brief")
+            Text(s.brief, fontSize = 13.sp)
+        }
+
+        if (s.workerStatusSummary != null) {
+            DetailSection("Worker status")
+            Text(s.workerStatusSummary, fontSize = 13.sp)
+            s.workerStatusAt?.let {
+                Text("Updated: $it", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        if (!s.failReason.isNullOrBlank()) {
+            DetailSection("Failure")
+            Text(s.failReason, fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.error)
+            Text("thread ${s.threadId ?: ""}", fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        if (s.reviewRounds > 0 || s.reviewLog.isNotEmpty()) {
+            DetailSection("Review")
+            Text("Rounds: ${s.reviewRounds}", fontSize = 13.sp)
+            s.reviewLog.forEach { e ->
+                val when_ = e.at?.let { " · $it" } ?: ""
+                Text(
+                    "Round ${e.round}: ${e.result}$when_",
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                )
+                e.defects.forEach { d ->
+                    Text("• $d", fontSize = 12.sp)
+                }
+                e.note?.let {
+                    Text(it, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                }
+            }
+        }
+
+        if (s.runLog.isNotEmpty()) {
+            DetailSection("Run log")
+            s.runLog.forEach { e ->
+                val rc = e.rc?.let { "rc $it" } ?: "rc ?"
+                val when_ = e.at?.let { " · $it" } ?: ""
+                Text(
+                    "$ ${e.command}",
+                    fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text("$rc$when_", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (e.outputTail.isNotBlank()) {
+                    Text(
+                        e.outputTail,
+                        fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when {
+                s.reviewedAt != null ->
+                    TextButton(onClick = { actions.unreview(s.id) }) { Text("Unreview") }
+                s.displaySection == "finished" ->
+                    TextButton(onClick = { actions.review(s.id) }) { Text("Mark reviewed") }
+            }
+            if (s.displaySection == "running") {
+                TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun DetailSection(title: String) {
+    Spacer(Modifier.height(6.dp))
+    Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 }
