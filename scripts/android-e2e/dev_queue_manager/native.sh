@@ -54,10 +54,8 @@ native = s(nid, title=f"E2E Native Probe {nid}", env="host-a",
                          "at": "2026-12-02T12:30:00Z"} if question else None),
            escalated_at=escalated or None,
            finished_at=finished or None)
-pi = s(f"p1-{nid}", title=f"E2E Pi Probe {nid}", position=10,
-       branch="t3/pi-probe")
 print(json.dumps({"target": 3, "enabled": True, "token_reset": None,
-                  "sessions": [native, pi]}))
+                  "sessions": [native]}))
 PY
 )
     DQ_SEED "$seed"
@@ -78,8 +76,7 @@ wait_notification() {
 # --- leg 1: badges + detail + postures --------------------------------------
 seed_native running running "" "" ""
 DQ_LAUNCH
-e2e_wait_text "E2E Pi Probe $N1" 15
-e2e_assert_text "Pi"
+e2e_wait_text "E2E Native Probe $N1" 15
 e2e_scroll_to_text "E2E Native Probe $N1" 12
 e2e_assert_text "Native"
 e2e_scroll_to_text "Full detail" 12
@@ -94,16 +91,38 @@ e2e_assert_status_bar_legible "$E2E_OUT/01-native-detail.png" native-detail
 e2e_tap_text "Back"
 e2e_wait_text "E2E Native Probe $N1" 15
 
+# Pi badge leg: a record with no engine field renders as Pi.
+PI_SEED=$(python3 - "$N1" <<'PY'
+import json, sys
+run = sys.argv[1]
+print(json.dumps({"target": 3, "enabled": True, "token_reset": None,
+  "sessions": [dict(id=f"p1-{run}", title=f"E2E Pi Probe {run}", env="host-c",
+    state="queued", parked=False, position=10, branch="t3/pi-probe",
+    scopes=[], external=False, display_section="queued", display_label="",
+    finished_at=None, reviewed_at=None)]}))
+PY
+)
+DQ_SEED "$PI_SEED"
+adb_e shell am force-stop "$PKG"
+DQ_LAUNCH
+e2e_wait_text "E2E Pi Probe $N1" 15
+e2e_assert_text "Pi"
+# Restore the native seed for the posture and notification legs.
+seed_native running running "" "" ""
+adb_e shell am force-stop "$PKG"
+DQ_LAUNCH
+e2e_wait_text "E2E Native Probe $N1" 15
+
 FOLD_DISPLAYS=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -c "^Display ")
 STATE=$(adb_e shell cmd device_state print-state 2>/dev/null | tr -dc '0-9')
 if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
     adb_e emu fold; sleep 5
     e2e_scroll_up_to_text "Dev session queue" 6
-    e2e_wait_text "E2E Pi Probe $N1" 15
+    e2e_wait_text "E2E Native Probe $N1" 15
     e2e_screenshot_matching_display 02-list-folded
     e2e_assert_status_bar_legible "$E2E_OUT/02-list-folded.png" list-folded
     adb_e emu unfold; sleep 5
-    e2e_wait_text "E2E Pi Probe $N1" 15
+    e2e_wait_text "E2E Native Probe $N1" 15
     e2e_screenshot_matching_display 03-list-unfolded
     e2e_assert_status_bar_legible "$E2E_OUT/03-list-unfolded.png" list-unfolded
 fi

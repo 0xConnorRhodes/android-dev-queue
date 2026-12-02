@@ -114,6 +114,10 @@ DQ_THEME() { # dark|light -> cmd uimode night yes|no
 # DQ_LAUNCH, cold launch with one retry: a transient host-network failure
 # leaves the app on its Failed screen; tap the Retry button it offers.
 DQ_LAUNCH() {
+    # Pre-grant POST_NOTIFICATIONS (reminders convention): the app
+    # asks on first open, and on a pristine AVD the system prompt
+    # would cover the UI every scenario waits on.
+    adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
     e2e_launch "$PKG/.MainActivity"
     if ! e2e_text_on_screen "Dev session queue"; then
         sleep 3
