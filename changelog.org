@@ -1,3 +1,32 @@
+* Native Muse sessions: engine badges, detail screen, watcher notifications (v21)
+<2026-12-02 Wed>
+
+Cards now badge the session engine (Native or Pi, from the
+record's engine field; a record with no engine field is Pi). A
+new Full detail screen shows everything the record carries:
+the brief, the worker's current status, a needs-input question,
+the escalation banner when a session has hit the review round
+limit, the manager's review rounds and log, and the host run
+log. The reviewed flow is unchanged.
+
+A specialUse foreground watcher service polls the queue API
+and posts a notification when a session finishes, flags
+needs_input, or escalates. Events are transitions observed
+between polls against a persisted snapshot: the first poll is
+a silent baseline, and nothing re-notifies for the same fact.
+Tapping a notification opens that session's detail screen
+(the id rides as an intent extra, handled on cold start and
+onNewIntent). Notifications are suppressed while the app is in
+the foreground. POST_NOTIFICATIONS is requested on first open;
+the e2e DQ_LAUNCH pre-grants it (reminders convention).
+
+Server side, the server's clean() now carries the native fields and
+display_status maps threadless native records (running,
+ready_for_review under Finished, finished) instead of hiding
+them. Covered by QueueStateTest, SessionEventsTest,
+QueueScreenUiTest, the server tests, and the e2e
+native scenario (badges, detail, notifications, deep link).
+
 * Clear the whole Failed group with a long-press (v20)
 <2026-12-01 Tue>
 
