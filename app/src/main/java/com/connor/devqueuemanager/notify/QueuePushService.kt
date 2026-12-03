@@ -8,9 +8,13 @@ import com.connor.devqueuemanager.data.QueueApi
 import com.connor.devqueuemanager.data.parseSessionPush
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.PushService
 import org.unifiedpush.android.connector.UnifiedPush
+import org.unifiedpush.android.connector.data.PushEndpoint
+import org.unifiedpush.android.connector.data.PushMessage
 import java.util.UUID
 
 /**
@@ -24,25 +28,28 @@ import java.util.UUID
  * on every app open; the server upserts by device id.
  */
 class QueuePushService : PushService() {
-    override fun onNewEndpoint(endpoint: String, instance: String) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
         Log.i(TAG, "UnifiedPush endpoint registered")
-        saveEndpoint(this, endpoint)
+        saveEndpoint(this, endpoint.url)
         shipEndpoint(this)
     }
 
-    override fun onMessage(message: ByteArray, instance: String) {
-        handleSessionPush(this, message.decodeToString())
+    override fun onMessage(message: PushMessage, instance: String) {
+        val raw = runCatching { String(message.content) }.getOrDefault("")
+        handleSessionPush(this, raw)
     }
 
-    override fun onRegistrationFailed(instance: String) {
-        Log.w(TAG, "UnifiedPush registration failed")
+    override fun onRegistrationFailed(reason: FailedReason, instance: String) {
+        Log.w(TAG, "UnifiedPush registration failed: $reason")
     }
 
     override fun onUnregistered(instance: String) {
         Log.i(TAG, "UnifiedPush unregistered")
         saveEndpoint(this, null)
         val id = deviceId(this)
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch {
             runCatching { QueueApi().unregisterPush(id) }
         }
     }
@@ -101,7 +108,7 @@ fun handleSessionPush(context: Context, raw: String) {
         Log.w("QueuePush", "dropping unparseable push payload")
         return
     }
-    if ((context.applicationContext as? QueueApp)?.inForeground == true) return
+    if (QueueApp.inForeground) return
     SessionNotifier.post(context, push)
 }
 
@@ -109,11 +116,13 @@ fun handleSessionPush(context: Context, raw: String) {
 object PushRegistrar {
     fun register(activity: Activity) {
         if (UnifiedPush.getDistributors(activity).isEmpty()) return
-        UnifiedPush.tryUseCurrentOrDefaultDistributor(activity) {
-            UnifiedPush.register(
-                activity,
-                messageForDistributor = "Dev Queue Manager",
-            )
+        UnifiedPush.tryUseCurrentOrDefaultDistributor(activity) { success ->
+            if (success) {
+                UnifiedPush.register(
+                    activity,
+                    messageForDistributor = "Dev Queue Manager",
+                )
+            }
         }
     }
 

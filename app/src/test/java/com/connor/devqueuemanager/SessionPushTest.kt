@@ -7,13 +7,19 @@ import com.connor.devqueuemanager.data.sessionNotificationText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The push payload parse and the message-to-notification mapping:
  * one test per event type, plus the malformed-payload drops. The
  * daemon-side detection that produces these payloads is pinned by
- * the server's push tests.
+ * the server's push tests. Robolectric
+ * provides the real org.json implementation.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class SessionPushTest {
 
     @Test
