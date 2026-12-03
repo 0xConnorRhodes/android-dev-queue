@@ -5,13 +5,14 @@
 # Runs against the LOCAL API double (env.sh/backend.py, in-memory,
 # never the production queue).
 #
-# Notification leg: the watcher service polls every 60s in
-# production; the scenario restarts it with a 3s poll via its
-# poll_ms intent extra (root shell on the emulator can start the
-# non-exported service), then drives transitions through reseeds:
-# running -> finished, a needs-input question, an escalation. Each
-# must post exactly its notification, and tapping the finished
-# notification must open that session's detail.
+# Notification leg: session events are detected by the queue
+# daemon and delivered by UnifiedPush (the app no longer polls).
+# A distributor delivery cannot be simulated from adb, so the
+# leg drives the app's debug-only PushTestReceiver with the
+# daemon's payload shape: a finished event, a needs-input
+# question, an escalation. Each must post exactly its
+# notification, and tapping the finished notification must open
+# that session's detail.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 
@@ -155,20 +156,17 @@ if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
     e2e_assert_status_bar_legible "$E2E_OUT/03-list-unfolded.png" list-unfolded
 fi
 
-# --- leg 2: watcher notifications + deep link --------------------------------
-# Shorten the watcher poll to 3s for the scenario (root shell can
-# start the non-exported service on the emulator).
-adb_e root >/dev/null 2>&1 || true
-sleep 2
-adb_e shell am start-foreground-service -n "$PKG/.notify.SessionWatchService" \
-    --el poll_ms 3000 >/dev/null 2>&1 || \
-    echo "e2e: could not shorten watcher poll; legs wait on the 60s poll"
-# Baseline: the watcher has seen n1 running since leg 1. Go home so
-# the app is backgrounded (foreground changes are not notified).
+# --- leg 2: push notifications + deep link -----------------------------------
+# The daemon detects the events server-side; here the payloads
+# are delivered through the debug receiver (see the header).
+# Go home so the app is backgrounded (foreground changes are
+# not notified).
 adb_e shell input keyevent 3
 sleep 4
 
-seed_native finished finished "" "" "2026-12-02T15:00:00Z"
+adb_e shell am broadcast -p "$PKG" -a com.connor.devqueuemanager.PUSH_TEST \
+    --es kind finished --es session_id "$N1" \
+    --es title "'E2E Native Probe $N1'" >/dev/null
 wait_notification "Session finished"
 # Tap the notification: it must open n1's detail screen.
 adb_e shell cmd statusbar expand-notifications
@@ -181,14 +179,18 @@ e2e_screenshot 04-notification-deep-link
 adb_e shell input keyevent 3
 sleep 4
 
-seed_native running running "Which host?" "" ""
+adb_e shell am broadcast -p "$PKG" -a com.connor.devqueuemanager.PUSH_TEST \
+    --es kind needs_input --es session_id "$N1" \
+    --es title "'E2E Native Probe $N1'" --es question "'Which host?'" >/dev/null
 # Needs-input push copy is the session title + the question's
 # first line, so the question text is what the dump carries.
 wait_notification "Which host?"
 adb_e shell input keyevent 3
 sleep 2
 
-seed_native running running "Which host?" "2026-12-02T13:00:00Z" ""
+adb_e shell am broadcast -p "$PKG" -a com.connor.devqueuemanager.PUSH_TEST \
+    --es kind escalated --es session_id "$N1" \
+    --es title "'E2E Native Probe $N1'" >/dev/null
 wait_notification "Session escalated"
 
 echo "e2e: PASS, native (badges, detail, postures, notifications, deep link)"
