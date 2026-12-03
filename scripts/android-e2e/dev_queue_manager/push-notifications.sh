@@ -79,9 +79,18 @@ seed_push
 DQ_LAUNCH
 e2e_wait_text "$TITLE" 15
 
-# Background the app: pushes post only while the app is not in the
-# foreground (the on-screen queue already shows the state).
+# Background the app: pushes post only while the app is not in
+# foreground (the on-screen queue already shows the state). Poll
+# until the focus has actually left the app (plus a beat for the
+# lifecycle stop to land): on a loaded emulator a fixed sleep
+# races the stop, and a push that lands while the app is still
+# foregrounding is suppressed by design.
 adb_e shell input keyevent 3
+for _ in $(seq 1 20); do
+    focus=$(adb_e shell dumpsys window windows 2>/dev/null \
+        | grep -a "mCurrentFocus" | head -1)
+    case "$focus" in *"$PKG"*) sleep 1 ;; *) break ;; esac
+done
 sleep 2
 
 # --- no foreground service, no persistent notification -----------------------
@@ -129,6 +138,7 @@ fi
 # --- tapping the finished notification opens the session detail ---------------
 adb_e shell cmd statusbar expand-notifications >/dev/null 2>&1
 sleep 2
+e2e_screenshot 01-push-shade
 e2e_tap_text "Session finished"
 e2e_wait_text "Back" 15
 e2e_assert_text "$TITLE"

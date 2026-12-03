@@ -8,7 +8,9 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import android.app.Notification
 import com.connor.devqueuemanager.MainActivity
+import com.connor.devqueuemanager.R
 import com.connor.devqueuemanager.data.SessionPush
 import com.connor.devqueuemanager.data.sessionNotificationText
 
@@ -45,17 +47,25 @@ object SessionNotifier {
         )
     }
 
-    fun post(context: Context, push: SessionPush) {
-        ensureChannels(context)
+    /** The notification for one event. Its small icon is the
+     *  app's own glyph (ic_stat_queue: the stacked queue bars as
+     *  a monochrome alpha drawable), so the status bar and the
+     *  shade header show this app's mark, not a stock icon. */
+    fun buildNotification(context: Context, push: SessionPush): Notification {
         val (title, body) = sessionNotificationText(push)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_queue)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(sessionIntent(context, push.sessionId))
             .setAutoCancel(true)
             .build()
+    }
+
+    fun post(context: Context, push: SessionPush) {
+        ensureChannels(context)
+        val notification = buildNotification(context, push)
         try {
             NotificationManagerCompat.from(context)
                 .notify((push.sessionId + push.kind.name).hashCode(), notification)

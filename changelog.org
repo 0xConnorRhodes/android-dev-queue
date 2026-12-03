@@ -8,7 +8,10 @@ runs a foreground service to watch the queue, so the persistent
 "Dev session queue watch" notification is gone. The queue
 daemon detects the events and pushes them to the endpoints the
 app registers with the queue API. Notification content and the
-tap-through to the session detail are unchanged.
+tap-through to the session detail are unchanged. The
+notifications now carry the app's own glyph as their small icon
+(the stacked queue bars as a monochrome drawable) instead of a
+stock system icon.
 
 * Native sessions target control in the app (v24)
 <2026-12-02 Wed>
