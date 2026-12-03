@@ -170,6 +170,7 @@ data class ModelOption(val model: String, val label: String, val provider: Strin
 /** GET api/state, everything the web page renders. */
 data class QueueState(
     val target: Int,
+    val nativeTarget: Int,
     val enabled: Boolean,
     val queued: List<Session>,
     val running: List<Session>,
@@ -181,11 +182,16 @@ data class QueueState(
     fun allSessions(): List<Session> =
         queued + running + failed + finished + reviewed
 
+    /** Running sessions on the native (Muse) engine, for the
+     *  "Muse sessions: n / target" line beside the native limit. */
+    val runningNativeCount: Int get() = running.count { it.isNative }
+
     companion object {
         fun parse(json: String): QueueState {
             val o = JSONObject(json)
             return QueueState(
                 target = o.getInt("target"),
+                nativeTarget = o.optInt("native_target", 10),
                 enabled = o.getBoolean("enabled"),
                 queued = parseSessions(o.getJSONArray("queued")),
                 running = parseSessions(o.getJSONArray("running")),
@@ -324,3 +330,8 @@ fun clearFailedSessions(
  *  Returns null when the text is not a number in 0..10 (server range). */
 fun parseTarget(text: String): Int? =
     text.trim().toIntOrNull()?.takeIf { it in 0..10 }
+
+/** The native target input: a positive count in 1..50 (server range).
+ *  Returns null when the text is not a number in that range. */
+fun parseNativeTarget(text: String): Int? =
+    text.trim().toIntOrNull()?.takeIf { it in 1..50 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,6 +16,7 @@ import android.content.Context
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.test.core.app.ApplicationProvider
@@ -53,6 +55,7 @@ private fun session(
     threadId: String? = null,
     needsInputQuestion: String? = null,
     inputHistory: List<InputExchange> = emptyList(),
+    engine: String = "pi",
 ) = Session(
     id = id, title = title, env = "host-c", state = "queued",
     parked = parked, resumeRequested = resumeRequested,
@@ -63,6 +66,7 @@ private fun session(
     needsInputQuestion = needsInputQuestion,
     needsInputAt = if (needsInputQuestion != null) "2026-12-02T12:30:00Z" else null,
     inputHistory = inputHistory,
+    engine = engine,
 )
 
 /** Rung 1: render the full screen under Robolectric and assert section
@@ -87,6 +91,7 @@ class QueueScreenUiTest {
         override fun refreshAll() { calls.add("refreshAll") }
         override fun refresh() { calls.add("refresh") }
         override fun setTarget(target: Int) { calls.add("target:$target") }
+        override fun setNativeTarget(target: Int) { calls.add("nativeTarget:$target") }
         override fun setEnabled(enabled: Boolean) { calls.add("enabled:$enabled") }
         override fun park(id: String) { calls.add("park:$id") }
         override fun resume(id: String) { calls.add("resume:$id") }
@@ -109,8 +114,10 @@ class QueueScreenUiTest {
         reviewed: List<Session> = emptyList(),
         tokenReset: String? = null,
         target: Int = 3,
+        nativeTarget: Int = 10,
         enabled: Boolean = true,
-    ) = QueueState(target, enabled, queued, running, failed, finished, reviewed, tokenReset)
+    ) = QueueState(target, nativeTarget, enabled, queued, running, failed,
+        finished, reviewed, tokenReset)
 
     private var recording: RecordingActions? = null
 
@@ -550,6 +557,28 @@ class QueueScreenUiTest {
         rule.onNodeWithText("Refresh").performClick()
         rule.waitForIdle()
         assertEquals(listOf("enabled:false", "refreshAll"), actions.calls)
+    }
+
+    @Test
+    fun nativeTargetControlShowsCountAndSets() {
+        val actions = setContent(QueueUiState.Ready(state(
+            running = listOf(
+                session("n1", "Native task", section = "running",
+                    engine = "muse-native"),
+                session("p1", "Pi task", section = "running"),
+            ),
+            nativeTarget = 10,
+        )))
+        scrollTo("Muse sessions: 1 / 10")
+        assertTrue(exists("Muse sessions: 1 / 10"))
+        assertTrue(exists(
+            "Native target changes take effect on the daemon's next cycle."))
+        rule.onNodeWithContentDescription("Native target input")
+            .performTextReplacement("7")
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Set native target").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("nativeTarget:7"), actions.calls)
     }
 
     @Test

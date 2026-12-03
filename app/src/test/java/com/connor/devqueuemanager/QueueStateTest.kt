@@ -5,6 +5,7 @@ import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.badgesFor
 import com.connor.devqueuemanager.data.modelLabelFor
 import com.connor.devqueuemanager.data.clearFailedSessions
+import com.connor.devqueuemanager.data.parseNativeTarget
 import com.connor.devqueuemanager.data.parseTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,6 +25,7 @@ class QueueStateTest {
     private val sample = """
     {
       "target": 3,
+      "native_target": 6,
       "enabled": true,
       "queued": [
         {"id": "s1", "title": "First task", "env": "host-c", "state": "queued",
@@ -73,6 +75,7 @@ class QueueStateTest {
     fun parseFullState() {
         val s = QueueState.parse(sample)
         assertEquals(3, s.target)
+        assertEquals(6, s.nativeTarget)
         assertTrue(s.enabled)
         assertEquals("Tokens reset at Tue Nov 24, 9:00 AM CST", s.tokenReset)
         assertEquals(2, s.queued.size)
@@ -256,6 +259,34 @@ class QueueStateTest {
     }
 
     @Test
+    fun nativeTargetRange() {
+        assertEquals(1, parseNativeTarget("1"))
+        assertEquals(50, parseNativeTarget("50"))
+        assertEquals(7, parseNativeTarget(" 7 "))
+        assertNull(parseNativeTarget("0"))
+        assertNull(parseNativeTarget("51"))
+        assertNull(parseNativeTarget("-1"))
+        assertNull(parseNativeTarget(""))
+        assertNull(parseNativeTarget("abc"))
+        assertNull(parseNativeTarget("3.5"))
+    }
+
+    @Test
+    fun nativeTargetDefaultsAndRunningCount() {
+        // No native_target key (an older payload or cache): the
+        // daemon's default of 10 shows. The one running session
+        // carries no engine field, so it counts as Pi.
+        val s = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [], "finished": [], "reviewed": [], "token_reset": null,
+          "running": [{"id": "p1", "title": "Pi task", "env": "host-c",
+            "state": "running", "position": 0, "branch": "",
+            "scopes": [], "external": false, "display_section": "running",
+            "display_label": "", "finished_at": null, "reviewed_at": null}]}""")
+        assertEquals(10, s.nativeTarget)
+        assertEquals(0, s.runningNativeCount)
+    }
+
+    @Test
     fun nativeSessionFieldsParse() {
         val s = QueueState.parse("""{"target":3,"enabled":true,
           "queued": [],
@@ -276,6 +307,8 @@ class QueueStateTest {
             "escalated_at": "2026-12-02T13:00:00Z",
             "finished_at": null, "reviewed_at": null}],
           "finished": [], "reviewed": [], "token_reset": null}""")
+        assertEquals(10, s.nativeTarget)
+        assertEquals(1, s.runningNativeCount)
         val n = s.running.single()
         assertEquals("muse-native", n.engine)
         // A Muse record has no engine badge; the Muse chip is it.

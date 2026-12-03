@@ -23,6 +23,7 @@ class QueueViewModel(app: Application) : AndroidViewModel(app), QueueActions {
     override fun refreshAll() = repo.refreshAll()
     override fun refresh() = repo.refresh()
     override fun setTarget(target: Int) = repo.setTarget(target)
+    override fun setNativeTarget(target: Int) = repo.setNativeTarget(target)
     override fun setEnabled(enabled: Boolean) = repo.setEnabled(enabled)
     override fun park(id: String) = repo.park(id)
     override fun resume(id: String) = repo.resume(id)

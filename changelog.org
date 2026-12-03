@@ -1,3 +1,14 @@
+* Native sessions target control in the app (v24)
+<2026-12-02 Wed>
+
+The controls card gains a Muse sessions row: the running
+native count beside the current limit (for example
+"Muse sessions: 3 / 10"), a field and Set button to change
+the limit (1 to 50), and a note that changes take effect on
+the daemon's next cycle. The web manager shows the same
+count beside its native target control, and the queue API
+now accepts native targets from 1 to 50.
+
 * Needs-input questions and answers in the app (v23)
 <2026-12-02 Wed>
 

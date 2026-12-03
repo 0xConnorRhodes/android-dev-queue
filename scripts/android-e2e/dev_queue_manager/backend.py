@@ -54,6 +54,7 @@ def now():
 class Backend:
     def __init__(self):
         self.target = 3
+        self.native_target = 10
         self.enabled = True
         self.token_reset = None
         self.sessions = {}  # id -> clean-shaped dict (insertion ordered)
@@ -74,6 +75,7 @@ class Backend:
                     and s.get("reviewed_at")]
         return {
             "target": self.target,
+            "native_target": self.native_target,
             "enabled": self.enabled,
             "queued": queued,
             "running": running,
@@ -212,6 +214,14 @@ class Backend:
         return changes
 
     def set_config(self, body):
+        if "native_target" in body:
+            try:
+                native_target = int(body["native_target"])
+            except (TypeError, ValueError):
+                return 400, {"error": "native_target must be 1..50"}
+            if native_target < 1 or native_target > 50:
+                return 400, {"error": "native_target must be 1..50"}
+            self.native_target = native_target
         if "target" in body:
             try:
                 target = int(body["target"])
@@ -222,7 +232,9 @@ class Backend:
             self.target = target
         if "enabled" in body:
             self.enabled = bool(body["enabled"])
-        return 200, {"target": self.target, "enabled": self.enabled}
+        return 200, {"target": self.target,
+                     "native_target": self.native_target,
+                     "enabled": self.enabled}
 
 
 BACKEND = Backend()
@@ -311,6 +323,7 @@ class Handler(BaseHTTPRequestHandler):
                 EXPECTED_KEY = body.get("key")
                 BACKEND.__init__()
                 BACKEND.target = int(body.get("target", 3))
+                BACKEND.native_target = int(body.get("native_target", 10))
                 BACKEND.enabled = bool(body.get("enabled", True))
                 BACKEND.token_reset = body.get("token_reset")
                 for doc in body.get("sessions", []):

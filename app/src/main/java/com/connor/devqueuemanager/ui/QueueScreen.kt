@@ -72,6 +72,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +89,7 @@ import com.connor.devqueuemanager.data.Session
 import com.connor.devqueuemanager.data.StatusLogEntry
 import com.connor.devqueuemanager.data.badgesFor
 import com.connor.devqueuemanager.data.clockTime
+import com.connor.devqueuemanager.data.parseNativeTarget
 import com.connor.devqueuemanager.data.parseTarget
 import com.connor.devqueuemanager.data.relativeTime
 import com.connor.devqueuemanager.ui.theme.warnBg
@@ -100,6 +103,7 @@ interface QueueActions {
     fun refreshAll()
     fun refresh()
     fun setTarget(target: Int)
+    fun setNativeTarget(target: Int)
     fun setEnabled(enabled: Boolean)
     fun park(id: String)
     fun resume(id: String)
@@ -777,8 +781,9 @@ private fun ModelDropdown(s: Session, actions: QueueActions, models: List<ModelO
     }
 }
 
-/** Target + Set, daemon enabled + toggle, Refresh, the web page's control
- *  bar. The target field resets its text whenever the server value changes
+/** Target + Set, the native (Muse) target with its running count,
+ *  daemon enabled + toggle, Refresh, the web page's control bar. The
+ *  target fields reset their text whenever the server value changes
  *  (same as the web page writing .value on every render). */
 @Composable
 private fun ControlsCard(state: QueueState, actions: QueueActions) {
@@ -813,6 +818,45 @@ private fun ControlsCard(state: QueueState, actions: QueueActions) {
                     Text("Set")
                 }
             }
+            var nativeTargetText by remember(state.nativeTarget) {
+                mutableStateOf(state.nativeTarget.toString())
+            }
+            val parsedNativeTarget = parseNativeTarget(nativeTargetText)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Muse sessions: ${state.runningNativeCount} / ${state.nativeTarget}",
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = nativeTargetText,
+                    onValueChange = { v ->
+                        if (v.length <= 2 && v.all { it.isDigit() }) nativeTargetText = v
+                    },
+                    label = { Text("Native target") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                    ),
+                    modifier = Modifier.width(110.dp).semantics {
+                        contentDescription = "Native target input"
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { parsedNativeTarget?.let(actions::setNativeTarget) },
+                    enabled = parsedNativeTarget != null,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Set native target"
+                    },
+                ) {
+                    Text("Set")
+                }
+            }
+            Text(
+                "Native target changes take effect on the daemon's next cycle.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Daemon: ", modifier = Modifier.weight(1f))
                 Text(

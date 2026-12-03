@@ -204,6 +204,7 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
 
     private fun stateToJson(s: QueueState): String = buildString {
         append("{\"target\":").append(s.target)
+        append(",\"native_target\":").append(s.nativeTarget)
         append(",\"enabled\":").append(s.enabled)
         append(",\"token_reset\":").append(s.tokenReset?.let { JSONObject.quote(it) } ?: "null")
         append(",\"queued\":").append(sessionsToJson(s.queued))
@@ -299,6 +300,8 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     }
 
     fun setTarget(target: Int) = act { api.setConfig(target = target) }
+    fun setNativeTarget(nativeTarget: Int) =
+        act { api.setConfig(nativeTarget = nativeTarget) }
     fun setEnabled(enabled: Boolean) = act { api.setConfig(enabled = enabled) }
     fun park(id: String) = act { api.sessionAction(id, "park") }
     fun resume(id: String) = act { api.sessionAction(id, "resume") }

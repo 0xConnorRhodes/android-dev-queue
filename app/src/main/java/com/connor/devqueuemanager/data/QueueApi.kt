@@ -42,9 +42,11 @@ class QueueApi(
 
     fun getState(): QueueState = QueueState.parse(call("api/state"))
 
-    fun setConfig(target: Int? = null, enabled: Boolean? = null) {
+    fun setConfig(target: Int? = null, nativeTarget: Int? = null,
+                  enabled: Boolean? = null) {
         val body = JSONObject()
         if (target != null) body.put("target", target)
+        if (nativeTarget != null) body.put("native_target", nativeTarget)
         if (enabled != null) body.put("enabled", enabled)
         call("api/config", body)
     }
