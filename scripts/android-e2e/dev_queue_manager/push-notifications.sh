@@ -50,6 +50,13 @@ PY
     DQ_SEED "$seed"
 }
 
+dump_push_diagnostics() {
+    echo "--- logcat (push/app) ---" >&2
+    adb_e shell logcat -d 2>/dev/null | grep -a -i -e QueuePush -e devqueuemanager -e AndroidRuntime | tail -40 >&2 || true
+    echo "--- broadcast history ---" >&2
+    adb_e shell dumpsys activity broadcasts 2>/dev/null | grep -a -A 3 PUSH_TEST | head -30 >&2 || true
+}
+
 wait_notification_text() { # SUBSTRING, poll the notification dump
     local i dump
     for i in $(seq 1 15); do
@@ -94,9 +101,10 @@ fi
 
 # --- a delivered finished push posts the session notification ----------------
 adb_e shell am broadcast -p "$PKG" -a com.connor.devqueuemanager.PUSH_TEST \
-    --es kind finished --es session_id "$SID" --es title "'$TITLE'" >/dev/null
+    --es kind finished --es session_id "$SID" --es title "'$TITLE'"
 if ! wait_notification_text "Session finished"; then
     echo "e2e: the finished push produced no notification" >&2
+    dump_push_diagnostics
     exit 1
 fi
 if ! grep -q "$TITLE is ready for your review" "$E2E_OUT/notifications.txt"; then
@@ -107,9 +115,10 @@ fi
 # --- a needs-input push posts the title + the question ------------------------
 adb_e shell am broadcast -p "$PKG" -a com.connor.devqueuemanager.PUSH_TEST \
     --es kind needs_input --es session_id "$SID" --es title "'$TITLE'" \
-    --es question "'$QUESTION'" >/dev/null
+    --es question "'$QUESTION'"
 if ! wait_notification_text "$QUESTION"; then
     echo "e2e: the needs-input push produced no notification with the question" >&2
+    dump_push_diagnostics
     exit 1
 fi
 
