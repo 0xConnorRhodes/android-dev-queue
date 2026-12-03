@@ -58,16 +58,18 @@ dump_push_diagnostics() {
 }
 
 wait_notification_text() { # SUBSTRING, poll the notification dump
-    local i dump
-    for i in $(seq 1 15); do
-        dump=$(adb_e shell dumpsys notification --noredact 2>/dev/null || true)
-        if printf '%s' "$dump" | grep -q "$1"; then
-            printf '%s' "$dump" > "$E2E_OUT/notifications.txt"
+    # Grep a FILE, never a pipe: env.sh sets pipefail, and grep -q
+    # exiting on an early match SIGPIPEs the printf writer, which
+    # pipefail turns into a false no-match.
+    local i
+    for i in $(seq 1 20); do
+        adb_e shell dumpsys notification --noredact \
+            > "$E2E_OUT/notifications.txt" 2>/dev/null || true
+        if grep -q "$1" "$E2E_OUT/notifications.txt"; then
             return 0
         fi
         sleep 1
     done
-    printf '%s' "$dump" > "$E2E_OUT/notifications.txt"
     return 1
 }
 
@@ -83,18 +85,20 @@ adb_e shell input keyevent 3
 sleep 2
 
 # --- no foreground service, no persistent notification -----------------------
-services=$(adb_e shell dumpsys activity services "$PKG" 2>/dev/null || true)
-if printf '%s' "$services" | grep -q "SessionWatchService"; then
+adb_e shell dumpsys activity services "$PKG" \
+    > "$E2E_OUT/services.txt" 2>/dev/null || true
+if grep -q "SessionWatchService" "$E2E_OUT/services.txt"; then
     echo "e2e: SessionWatchService is still running" >&2
     exit 1
 fi
-if printf '%s' "$services" | grep -q "isForeground=true"; then
+if grep -q "isForeground=true" "$E2E_OUT/services.txt"; then
     echo "e2e: the package still runs a foreground service" >&2
-    printf '%s\n' "$services" >&2
+    cat "$E2E_OUT/services.txt" >&2
     exit 1
 fi
-notifs=$(adb_e shell dumpsys notification --noredact 2>/dev/null || true)
-if printf '%s' "$notifs" | grep -q "Dev session queue watch"; then
+adb_e shell dumpsys notification --noredact \
+    > "$E2E_OUT/notifications-before.txt" 2>/dev/null || true
+if grep -q "Dev session queue watch" "$E2E_OUT/notifications-before.txt"; then
     echo "e2e: the persistent queue-watch notification is still posted" >&2
     exit 1
 fi
