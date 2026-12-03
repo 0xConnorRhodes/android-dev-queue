@@ -95,8 +95,13 @@ e2e_node_bounds "Muse" >/dev/null 2>&1 || {
     echo "e2e: Muse badge missing on the native card" >&2
     exit 1
 }
-e2e_scroll_to_text "Full detail" 12
-e2e_tap_text "Full detail"
+# No Full detail button anymore: the card's description (the meta
+# line) is the tap target for the detail view.
+if e2e_node_bounds "Full detail" >/dev/null 2>&1; then
+    echo "e2e: a Full detail button is still showing on the card" >&2
+    exit 1
+fi
+e2e_tap_text_substring "native/probe"
 # Latest activity leads the detail: the newest status is visible
 # without scrolling, the feed under it runs newest first, and the
 # brief stays collapsed until its Show toggle is tapped.

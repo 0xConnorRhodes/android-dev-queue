@@ -624,8 +624,10 @@ fun copySessionTitle(context: Context, title: String) {
     Toast.makeText(context, "Session name copied", Toast.LENGTH_SHORT).show()
 }
 
-/** The shared entry rendering: title + badges, meta line, "completed" line
- *  for finished work, and the per-section action row. */
+/** The shared entry rendering: title + badges, the description block
+ *  (meta line, plus the "completed" line for finished work), and the
+ *  per-section action row. When [onOpenDetail] is set, tapping the
+ *  description block opens the full detail view. */
 @Composable
 fun SessionCard(
     s: Session,
@@ -676,27 +678,35 @@ fun SessionCard(
                     badges.forEach { Badge(it) }
                 }
             }
-            val meta = listOf(s.env, s.branch, s.scopes.joinToString(", "))
-                .filter { it.isNotBlank() }
-                .joinToString(" · ")
-            if (meta.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    meta,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // The description block (meta line, plus the finished or
+            // failed timestamp) is the tap target for the full detail
+            // view; there is no separate Full detail button.
+            Column(
+                Modifier.then(
+                    if (onOpenDetail != null) Modifier.clickable { onOpenDetail(s.id) }
+                    else Modifier
                 )
-            }
-            if (s.displaySection == "finished" && s.finishedAt != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "completed ${s.finishedAt}",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (s.displaySection == "failed") {
-                if (s.finishedAt != null) {
+            ) {
+                val meta = listOf(s.env, s.branch, s.scopes.joinToString(", "))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        meta,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (s.displaySection == "finished" && s.finishedAt != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "completed ${s.finishedAt}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (s.displaySection == "failed" && s.finishedAt != null) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         "failed ${s.finishedAt}",
@@ -704,6 +714,8 @@ fun SessionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            if (s.displaySection == "failed") {
                 if (!s.failReason.isNullOrBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -733,9 +745,6 @@ fun SessionCard(
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     actions()
                 }
-            }
-            if (onOpenDetail != null) {
-                TextButton(onClick = { onOpenDetail(s.id) }) { Text("Full detail") }
             }
         }
     }
@@ -882,8 +891,8 @@ private fun ControlsCard(state: QueueState, actions: QueueActions) {
  *  with a relative timestamp), the status feed newest first, and
  *  the brief collapsed below it; then the needs-input question,
  *  the escalation flag, the manager's review rounds and log, and
- *  the host run log. Opened from a card's Full detail button or by a
- *  notification tap (deep link). The reviewed flow is unchanged:
+ *  the host run log. Opened by tapping a card's description block
+ *  or by a notification tap (deep link). The reviewed flow is unchanged:
  *  Mark reviewed / Unreview POST the same actions as the cards. */
 @Composable
 fun SessionDetail(
