@@ -88,7 +88,7 @@ e2e_wait_text "$TITLE" 15
 adb_e shell input keyevent 3
 for _ in $(seq 1 20); do
     focus=$(adb_e shell dumpsys window windows 2>/dev/null \
-        | grep -a "mCurrentFocus" | head -1)
+        | grep -a "mCurrentFocus" | head -1 || true)
     case "$focus" in *"$PKG"*) sleep 1 ;; *) break ;; esac
 done
 sleep 2
