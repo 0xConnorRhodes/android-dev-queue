@@ -23,6 +23,14 @@ data class RunLogEntry(
     val outputTail: String = "",
 )
 
+/** One entry of a native session's status_log: one worker-status
+ *  post, oldest first. The detail screen renders the feed newest
+ *  first, with the last entry as the Latest activity card. */
+data class StatusLogEntry(
+    val summary: String = "",
+    val at: String? = null,
+)
+
 /** One session as the web app's the server's clean() shapes it. Only the
  *  fields the UI renders are kept; the cache stores the raw response
  *  so nothing is lost across a re-parse. */
@@ -53,6 +61,7 @@ data class Session(
     val brief: String = "",
     val workerStatusSummary: String? = null,
     val workerStatusAt: String? = null,
+    val statusLog: List<StatusLogEntry> = emptyList(),
     val reviewRounds: Int = 0,
     val reviewLog: List<ReviewLogEntry> = emptyList(),
     val runLog: List<RunLogEntry> = emptyList(),
@@ -67,20 +76,69 @@ data class Session(
 const val ENGINE_PI = "pi"
 const val ENGINE_NATIVE = "muse-native"
 
-/** Badge text for a record's engine; a missing engine means Pi. */
+/** Badge text for a record's engine; a missing engine means Pi.
+ *  A Muse (native) record gets no engine badge at all: the Muse
+ *  model chip is the whole story (the user's rule, 2026-12-02), so
+ *  this returns "" and badge rows skip it. */
 fun engineLabelFor(engine: String?): String =
-    if (engine == ENGINE_NATIVE) "Native" else "Pi"
+    if (engine == ENGINE_NATIVE) "" else "Pi"
 
 // A record with no model field displays as the historical default.
 // This is a display default only, not a model list: the picker
 // options come from GET api/models (see ModelOption below).
 const val GLM_MODEL = "zai/glm-5.3-flash"
 const val GLM_LABEL = "GLM-5.3-Flash"
+const val MUSE_MODEL = "muse/muse-coding"
+const val MUSE_LABEL = "Muse"
 
 /** Display label for a model id; missing is GLM, unknown shows itself. */
 fun modelLabelFor(model: String?): String = when (model) {
     null, "", GLM_MODEL -> GLM_LABEL
+    MUSE_MODEL -> MUSE_LABEL
     else -> model
+}
+
+/** The badge row for a session card, in render order. A native
+ *  (Muse) record's badges carry no engine chip: the model chip is
+ *  the whole story. Pi records keep their Pi badge ahead of the
+ *  model chip. */
+fun badgesFor(s: Session): List<String> = buildList {
+    if (s.external) add("external")
+    if (s.engineLabel.isNotEmpty()) add(s.engineLabel)
+    if (s.parked) add("Parked")
+    if (s.displayLabel.isNotBlank() &&
+        !(s.parked && s.displayLabel == "Parked")) add(s.displayLabel)
+    // The model powering the session, on every card in every section.
+    add(s.modelLabel)
+    if (s.startRequested) add("start requested")
+    if (s.exclusive) add("Exclusive")
+}
+
+/** "12 min ago" for an ISO-8601 timestamp, against [now]. Blank
+ *  or unparseable input renders as "". */
+fun relativeTime(iso: String?,
+                 now: java.time.Instant = java.time.Instant.now()): String {
+    if (iso.isNullOrBlank()) return ""
+    val then = runCatching { java.time.Instant.parse(iso) }
+        .getOrNull() ?: return ""
+    val secs = java.time.Duration.between(then, now).seconds
+        .coerceAtLeast(0)
+    return when {
+        secs < 60 -> "just now"
+        secs < 3600 -> "${secs / 60} min ago"
+        secs < 86400 -> "${secs / 3600} h ago"
+        else -> "${secs / 86400} d ago"
+    }
+}
+
+/** Local clock time ("8:12 PM") for an ISO-8601 timestamp. */
+fun clockTime(iso: String?): String {
+    if (iso.isNullOrBlank()) return ""
+    val then = runCatching { java.time.Instant.parse(iso) }
+        .getOrNull() ?: return ""
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("h:mm a")
+        .withZone(java.time.ZoneId.systemDefault())
+    return fmt.format(then)
 }
 
 /** One entry of GET api/models: the server registry row. */
@@ -160,6 +218,7 @@ data class QueueState(
                     brief = s.optString("brief", ""),
                     workerStatusSummary = workerStatus?.let { optText(it, "summary") },
                     workerStatusAt = workerStatus?.let { optText(it, "updated_at") },
+                    statusLog = parseStatusLog(s.optJSONArray("status_log")),
                     reviewRounds = s.optInt("review_rounds", 0),
                     reviewLog = parseReviewLog(s.optJSONArray("review_log")),
                     runLog = parseRunLog(s.optJSONArray("run_log")),
@@ -193,6 +252,17 @@ data class QueueState(
                     command = e.optString("command", ""),
                     rc = if (e.has("rc") && !e.isNull("rc")) e.optInt("rc") else null,
                     outputTail = e.optString("output_tail", ""),
+                )
+            }
+        }
+
+        private fun parseStatusLog(arr: JSONArray?): List<StatusLogEntry> {
+            if (arr == null) return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val e = arr.optJSONObject(i) ?: return@mapNotNull null
+                StatusLogEntry(
+                    summary = e.optString("summary", ""),
+                    at = optText(e, "at"),
                 )
             }
         }

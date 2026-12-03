@@ -243,6 +243,11 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
                     .put("summary", s.workerStatusSummary ?: JSONObject.NULL)
                     .put("updated_at", s.workerStatusAt ?: JSONObject.NULL))
             }
+            o.put("status_log", org.json.JSONArray().apply {
+                for (e in s.statusLog) put(JSONObject()
+                    .put("summary", e.summary)
+                    .put("at", e.at ?: JSONObject.NULL))
+            })
             o.put("review_rounds", s.reviewRounds)
             o.put("review_log", org.json.JSONArray().apply {
                 for (e in s.reviewLog) put(JSONObject()

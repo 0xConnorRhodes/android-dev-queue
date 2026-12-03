@@ -123,7 +123,7 @@ class QueueScreenUiTest {
         rule.setContent {
             QueueScreen(ui = s, quota = quota, errors = MutableSharedFlow(), actions = actions,
                 models = listOf(
-                    ModelOption("muse/muse-coding", "Muse Coding", "pi"),
+                    ModelOption("muse/muse-coding", "Muse", "pi"),
                     ModelOption("zai/glm-5.3-flash", "GLM-5.3-Flash", "pi"),
                     ModelOption("zai/glm-5.3", "GLM-5.3", "pi"),
                     ModelOption("zai/glm-5.4", "GLM-5.4", "pi"),
@@ -415,7 +415,7 @@ class QueueScreenUiTest {
         val actions = setContent(QueueUiState.Ready(state(
             queued = listOf(session("a", "Dropdown one")),
             running = listOf(session("r", "Running muse", section = "running",
-                model = "muse/muse-coding", modelLabel = "Muse Coding")),
+                model = "muse/muse-coding", modelLabel = "Muse")),
         )))
         scrollTo("Dropdown one")
         // Queued GLM card: badge + dropdown showing current model + Start now.
@@ -424,7 +424,7 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         // Dropdown lists exactly the models passed in (fetched
         // from api/models in production; no bundled list).
-        assertTrue(exists("Muse Coding"))
+        assertTrue(exists("Muse"))
         assertTrue(exists("GLM-5.3"))
         assertTrue(exists("GLM-5.4"))
         assertTrue(exists("Claude Opus 5.5"))
@@ -436,7 +436,7 @@ class QueueScreenUiTest {
         assertEquals("start:a", actions.calls.last())
         // Running card shows its model as a label.
         scrollTo("Running muse")
-        assertTrue(exists("Muse Coding"))
+        assertTrue(exists("Muse"))
     }
 
     @Test
@@ -593,9 +593,17 @@ class QueueScreenUiTest {
             scopes = listOf("the queue daemon"), external = false,
             displaySection = "running", displayLabel = "working",
             finishedAt = null, reviewedAt = null,
+            model = "muse/muse-coding", modelLabel = "Muse",
             engine = "muse-native", brief = "Build the thing",
             workerStatusSummary = "half done",
             workerStatusAt = "2026-12-02T10:00:00Z",
+            statusLog = listOf(
+                com.connor.devqueuemanager.data.StatusLogEntry(
+                    summary = "started work",
+                    at = "2026-12-02T09:00:00Z"),
+                com.connor.devqueuemanager.data.StatusLogEntry(
+                    summary = "half done",
+                    at = "2026-12-02T10:00:00Z")),
             reviewRounds = 1,
             reviewLog = listOf(
                 com.connor.devqueuemanager.data.ReviewLogEntry(
@@ -610,14 +618,32 @@ class QueueScreenUiTest {
             needsInputAt = "2026-12-02T12:30:00Z",
         )
         setContent(QueueUiState.Ready(state(running = listOf(native))))
-        // Engine badge is on the card (scroll it into the viewport first).
+        // No engine badge on a Muse card: the Muse model chip is
+        // the only engine/model badge (exact-text check; the title
+        // itself contains the word Native).
         scrollTo("Native task")
-        assertTrue(exists("Native"))
+        assertTrue(exists("Muse"))
+        assertTrue(rule.onAllNodesWithText("Native")
+            .fetchSemanticsNodes().isEmpty())
         scrollTo("Full detail").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("session-detail").assertExists()
-        assertTrue(exists("Build the thing"))
+        // Latest activity leads: the newest status is on the card
+        // and heads the feed, above the older entry. The brief is
+        // collapsed until its toggle fires.
+        assertTrue(exists("LATEST ACTIVITY"))
         assertTrue(exists("half done"))
+        assertTrue(exists("started work"))
+        val latestTop = rule.onAllNodesWithText("half done")
+            .fetchSemanticsNodes().minOf { it.boundsInRoot.top }
+        val olderTop = rule.onNodeWithText("started work")
+            .fetchSemanticsNode().boundsInRoot.top
+        assertTrue(latestTop < olderTop)
+        assertTrue(!exists("Build the thing"))
+        rule.onNodeWithTag("brief-toggle").fetchSemanticsNode()
+            .config[SemanticsActions.OnClick].action?.invoke()
+        rule.waitForIdle()
+        assertTrue(exists("Build the thing"))
         assertTrue(exists("Which host?"))
         assertTrue(exists("Rounds: 1"))
         assertTrue(exists("• bug A"))
@@ -645,6 +671,10 @@ class QueueScreenUiTest {
         }
         rule.waitForIdle()
         rule.onNodeWithTag("session-detail").assertExists()
+        assertTrue(!exists("From a notification"))
+        rule.onNodeWithTag("brief-toggle").fetchSemanticsNode()
+            .config[SemanticsActions.OnClick].action?.invoke()
+        rule.waitForIdle()
         assertTrue(exists("From a notification"))
     }
 }

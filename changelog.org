@@ -1,3 +1,24 @@
+* Latest activity detail view (v22)
+<2026-12-02 Wed>
+
+The native session detail screen now leads with the worker's
+activity instead of the brief: a Latest activity card shows the
+newest status with a relative timestamp ("12 min ago"), the
+Activity feed lists every status newest first, and the brief
+sits below them collapsed until its Show toggle is tapped. The
+worker-status verb now appends each post to a status_log on
+the record (capped at the most recent 30 entries);
+worker_status still mirrors the latest entry for older
+clients. The web queue page renders the same latest-activity
+card, feed, and collapsed brief on native cards.
+
+The Muse session label now reads Muse instead of Muse
+Coding everywhere it appears: the card badge, the Model line,
+the model dropdown, and the web page. It is one label in the
+model registry. Muse records no longer carry an engine badge
+at all: the Muse chip is the whole story. Pi records keep
+their Pi badge.
+
 * Native Muse sessions: engine badges, detail screen, watcher notifications (v21)
 <2026-12-02 Wed>
 

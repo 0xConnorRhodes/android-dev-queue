@@ -2,6 +2,8 @@ package com.connor.devqueuemanager
 
 import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QueueState
+import com.connor.devqueuemanager.data.badgesFor
+import com.connor.devqueuemanager.data.modelLabelFor
 import com.connor.devqueuemanager.data.clearFailedSessions
 import com.connor.devqueuemanager.data.parseTarget
 import org.junit.Assert.assertEquals
@@ -28,7 +30,7 @@ class QueueStateTest {
          "parked": true, "position": 10, "branch": "t3/feat-a",
          "scopes": ["app"], "external": false,
          "display_section": "queued", "display_label": "",
-         "model": "muse/muse-coding", "model_label": "Muse Coding",
+         "model": "muse/muse-coding", "model_label": "Muse",
          "start_requested": true,
          "finished_at": null, "reviewed_at": null},
         {"id": "s2", "title": "External probe", "env": "", "state": "queued",
@@ -97,7 +99,7 @@ class QueueStateTest {
         assertNull(first.finishedAt)
         assertNull(first.reviewedAt)
         assertEquals("muse/muse-coding", first.model)
-        assertEquals("Muse Coding", first.modelLabel)
+        assertEquals("Muse", first.modelLabel)
         assertTrue(first.startRequested)
         // A record with no model fields defaults to GLM.
         val second = s.queued[1]
@@ -177,9 +179,52 @@ class QueueStateTest {
     }
 
     @Test
+    fun statusLogParses() {
+        val json = """{"target": 1, "enabled": true, "queued": [],
+          "running": [
+            {"id": "n1", "title": "Native", "env": "host-a",
+             "state": "running", "branch": "native/x", "scopes": [],
+             "external": false, "display_section": "running",
+             "display_label": "working", "engine": "muse-native",
+             "finished_at": null, "reviewed_at": null,
+             "status_log": [
+               {"summary": "started", "at": "2026-12-02T10:00:00Z"},
+               {"summary": "half done", "at": "2026-12-02T10:05:00Z"}]}],
+          "finished": [], "reviewed": [], "token_reset": null}"""
+        val log = QueueState.parse(json).running[0].statusLog
+        assertEquals(2, log.size)
+        assertEquals("started", log[0].summary)
+        assertEquals("2026-12-02T10:00:00Z", log[0].at)
+        assertEquals("half done", log[1].summary)
+        // A record with no feed parses as an empty list.
+        assertTrue(QueueState.parse(json).queued.isEmpty())
+    }
+
+    @Test
+    fun relativeTimeFormats() {
+        val now = java.time.Instant.parse("2026-12-02T12:00:00Z")
+        assertEquals("just now",
+            com.connor.devqueuemanager.data.relativeTime(
+                "2026-12-02T11:59:30Z", now))
+        assertEquals("12 min ago",
+            com.connor.devqueuemanager.data.relativeTime(
+                "2026-12-02T11:48:00Z", now))
+        assertEquals("2 h ago",
+            com.connor.devqueuemanager.data.relativeTime(
+                "2026-12-02T10:00:00Z", now))
+        assertEquals("1 d ago",
+            com.connor.devqueuemanager.data.relativeTime(
+                "2026-12-01T10:00:00Z", now))
+        assertEquals("",
+            com.connor.devqueuemanager.data.relativeTime(null, now))
+        assertEquals("",
+            com.connor.devqueuemanager.data.relativeTime("junk", now))
+    }
+
+    @Test
     fun modelOptionsParse() {
         val models = ModelOption.parseList("""{"models": [
-          {"model": "muse/muse-coding", "label": "Muse Coding", "provider": "pi"},
+          {"model": "muse/muse-coding", "label": "Muse", "provider": "pi"},
           {"model": "claude-opus-5-5", "label": "Claude Opus 5.5", "provider": "claudeAgent"}]}""")
         assertEquals(2, models.size)
         assertEquals("claudeAgent", models[1].provider)
@@ -233,7 +278,8 @@ class QueueStateTest {
           "finished": [], "reviewed": [], "token_reset": null}""")
         val n = s.running.single()
         assertEquals("muse-native", n.engine)
-        assertEquals("Native", n.engineLabel)
+        // A Muse record has no engine badge; the Muse chip is it.
+        assertEquals("", n.engineLabel)
         assertTrue(n.isNative)
         assertEquals("Build the thing", n.brief)
         assertEquals("half done", n.workerStatusSummary)
@@ -260,5 +306,32 @@ class QueueStateTest {
         assertNull(p.workerStatusSummary)
         assertTrue(p.reviewLog.isEmpty())
         assertTrue(p.runLog.isEmpty())
+    }
+
+    @Test
+    fun badgeRowsPinEngineAndModelChips() {
+        // A native (Muse) record's badges are exactly [Muse]:
+        // no engine badge, just the model chip.
+        val native = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [],
+          "running": [{"id": "n1", "title": "Native task",
+            "env": "host-a", "state": "running", "position": 0,
+            "display_section": "running",
+            "engine": "muse-native", "model": "muse/muse-coding",
+            "model_label": "Muse"}],
+          "finished": [], "reviewed": [], "token_reset": null}""")
+            .running.single()
+        assertEquals(listOf("Muse"), badgesFor(native))
+        assertEquals("Muse", modelLabelFor("muse/muse-coding"))
+        // A Pi record keeps its Pi badge ahead of the model chip.
+        val pi = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [{"id": "p1", "title": "Pi task",
+            "env": "host-a", "state": "queued", "position": 0,
+            "display_section": "queued",
+            "engine": "pi", "model": "zai/glm-5.4",
+            "model_label": "GLM-5.4"}],
+          "running": [], "finished": [], "reviewed": [],
+          "token_reset": null}""").queued.single()
+        assertEquals(listOf("Pi", "GLM-5.4"), badgesFor(pi))
     }
 }

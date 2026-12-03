@@ -84,7 +84,11 @@ import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.QueueUiState
 import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.Session
+import com.connor.devqueuemanager.data.StatusLogEntry
+import com.connor.devqueuemanager.data.badgesFor
+import com.connor.devqueuemanager.data.clockTime
 import com.connor.devqueuemanager.data.parseTarget
+import com.connor.devqueuemanager.data.relativeTime
 import com.connor.devqueuemanager.ui.theme.warnBg
 import com.connor.devqueuemanager.ui.theme.warnBorder
 import com.connor.devqueuemanager.ui.theme.warnText
@@ -627,16 +631,7 @@ fun SessionCard(
     onOpenDetail: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val badges = buildList {
-        if (s.external) add("external")
-        add(s.engineLabel)
-        if (s.parked) add("Parked")
-        if (s.displayLabel.isNotBlank() && !(s.parked && s.displayLabel == "Parked")) add(s.displayLabel)
-        // The model powering the session, on every card in every section.
-        add(s.modelLabel)
-        if (s.startRequested) add("start requested")
-        if (s.exclusive) add("Exclusive")
-    }
+    val badges = badgesFor(s)
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -837,10 +832,12 @@ private fun ControlsCard(state: QueueState, actions: QueueActions) {
 }
 
 /** The full detail for one session: everything the record carries
- *  that the card does not show. For native sessions that is the
- *  brief, the worker's status, the needs-input question, the
- *  escalation flag, the manager's review rounds and log, and the
- *  host run log. Opened from a card's Full detail button or by a
+ *  that the card does not show. For native sessions the worker's
+ *  activity leads: a Latest activity card (the newest status,
+ *  with a relative timestamp), the status feed newest first, and
+ *  the brief collapsed below it; then the needs-input question,
+ *  the escalation flag, the manager's review rounds and log, and
+ *  the host run log. Opened from a card's Full detail button or by a
  *  notification tap (deep link). The reviewed flow is unchanged:
  *  Mark reviewed / Unreview POST the same actions as the cards. */
 @Composable
@@ -856,10 +853,11 @@ fun SessionDetail(
             .testTag("session-detail"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        var briefOpen by remember { mutableStateOf(false) }
         TextButton(onClick = onBack) { Text("Back") }
         Text(s.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Badge(s.engineLabel)
+            if (s.engineLabel.isNotEmpty()) Badge(s.engineLabel)
             Badge(s.modelLabel)
             if (s.displayLabel.isNotBlank()) Badge(s.displayLabel)
             if (s.external) Badge("external")
@@ -903,17 +901,64 @@ fun SessionDetail(
             }
         }
 
-        if (s.brief.isNotBlank()) {
-            DetailSection("Brief")
-            Text(s.brief, fontSize = 13.sp)
+        // Latest activity first: the worker's newest status as a
+        // card with a relative timestamp, then the whole feed
+        // newest first. Records written before status_log existed
+        // fall back to the single worker_status entry.
+        val feed = s.statusLog.ifEmpty {
+            listOfNotNull(s.workerStatusSummary?.let {
+                StatusLogEntry(it, s.workerStatusAt) })
+        }
+        if (feed.isNotEmpty()) {
+            val latest = feed.last()
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor =
+                        MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                modifier = Modifier.fillMaxWidth()
+                    .testTag("latest-activity"),
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("LATEST ACTIVITY", fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f))
+                        Text(relativeTime(latest.at), fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(latest.summary, fontSize = 13.sp)
+                }
+            }
+            DetailSection("Activity")
+            feed.asReversed().forEach { e ->
+                Row {
+                    Text(clockTime(e.at), fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                        modifier = Modifier.width(64.dp))
+                    Text(e.summary, fontSize = 13.sp,
+                        modifier = Modifier.weight(1f))
+                }
+            }
         }
 
-        if (s.workerStatusSummary != null) {
-            DetailSection("Worker status")
-            Text(s.workerStatusSummary, fontSize = 13.sp)
-            s.workerStatusAt?.let {
-                Text("Updated: $it", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (s.brief.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Brief", fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = { briefOpen = !briefOpen },
+                    modifier = Modifier.testTag("brief-toggle")) {
+                    Text(if (briefOpen) "Hide" else "Show")
+                }
+            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outline)
+            if (briefOpen) {
+                Text(s.brief, fontSize = 13.sp)
             }
         }
 

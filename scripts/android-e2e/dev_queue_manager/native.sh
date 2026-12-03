@@ -41,9 +41,14 @@ native = s(nid, title=f"E2E Native Probe {nid}", env="host-a",
            state=state, branch="native/probe",
            scopes=["the queue daemon"], display_section=section,
            display_label="working" if section == "running" else "",
-           engine="muse-native", brief="Build the native thing",
+           engine="muse-native", model="muse/muse-coding",
+           model_label="Muse", brief="Build the native thing",
            worker_status={"summary": "half done",
                           "updated_at": "2026-12-02T10:00:00Z"},
+           status_log=[{"summary": "started the native thing",
+                        "at": "2026-12-02T09:00:00Z"},
+                       {"summary": "half done",
+                        "at": "2026-12-02T10:00:00Z"}],
            review_rounds=1,
            review_log=[{"round": 1, "at": "2026-12-02T11:00:00Z",
                         "result": "defects", "defects": ["bug A"],
@@ -78,16 +83,39 @@ seed_native running running "" "" ""
 DQ_LAUNCH
 e2e_wait_text "E2E Native Probe $N1" 15
 e2e_scroll_to_text "E2E Native Probe $N1" 12
-e2e_assert_text "Native"
+# No engine badge on a Muse record: an exact "Native" node would
+# be the badge (the title is "E2E Native Probe ...", a different
+# exact string), and the Muse model chip must be there instead.
+if e2e_node_bounds "Native" >/dev/null 2>&1; then
+    echo "e2e: a Native engine badge is showing on a Muse record" >&2
+    exit 1
+fi
+e2e_node_bounds "Muse" >/dev/null 2>&1 || {
+    echo "e2e: Muse badge missing on the native card" >&2
+    exit 1
+}
 e2e_scroll_to_text "Full detail" 12
 e2e_tap_text "Full detail"
-e2e_wait_text "Build the native thing" 15
-e2e_assert_text "half done"
-e2e_assert_text "Rounds: 1"
-e2e_assert_text "bug A"
-e2e_assert_text "78 passed"
+# Latest activity leads the detail: the newest status is visible
+# without scrolling, the feed under it runs newest first, and the
+# brief stays collapsed until its Show toggle is tapped.
+e2e_wait_text "half done" 15
+e2e_assert_text "LATEST ACTIVITY"
+e2e_scroll_to_text "started the native thing" 6
+HALF_Y=$(e2e_node_bounds_substring "half done" | awk '{print $2}')
+OLD_Y=$(e2e_node_bounds_substring "started the native thing" | awk '{print $2}')
+if [ -z "$HALF_Y" ] || [ -z "$OLD_Y" ] || [ "$HALF_Y" -ge "$OLD_Y" ]; then
+    echo "e2e: activity feed is not newest-first (half done y=$HALF_Y, started y=$OLD_Y)" >&2
+    exit 1
+fi
 e2e_screenshot 01-native-detail
 e2e_assert_status_bar_legible "$E2E_OUT/01-native-detail.png" native-detail
+e2e_tap_text "Show"
+e2e_wait_text "Build the native thing" 15
+e2e_assert_text "Rounds: 1"
+e2e_assert_text "bug A"
+e2e_scroll_to_text "78 passed" 6
+e2e_scroll_up_to_text "Back" 6
 e2e_tap_text "Back"
 e2e_wait_text "E2E Native Probe $N1" 15
 
@@ -146,6 +174,8 @@ wait_notification "Session finished"
 adb_e shell cmd statusbar expand-notifications
 sleep 2
 e2e_tap_text "Session finished"
+e2e_wait_text "half done" 20
+e2e_tap_text "Show"
 e2e_wait_text "Build the native thing" 20
 e2e_screenshot 04-notification-deep-link
 adb_e shell input keyevent 3

@@ -39,7 +39,7 @@ print(json.dumps({
         s(f"x1-{run}", title=f"E2E Failed Probe {run}", state="failed",
           env="host-b", branch="t3/failed-probe",
           display_section="failed", display_label="failed",
-          model="muse/muse-coding", model_label="Muse Coding",
+          model="muse/muse-coding", model_label="Muse",
           fail_reason=reason, thread_id=f"t-fail-{run}",
           finished_at="2026-11-29T07:00:00Z"),
         s(f"f1-{run}", title=f"E2E Finished Probe {run}", state="closed",
@@ -71,7 +71,7 @@ e2e_wait_text "E2E Failed Probe $RUN_ID" 10
 # makes a single dump taken right after scrolling unreliable.
 e2e_scroll_to_text "E2E Failed Probe $RUN_ID" 12
 e2e_wait_text "host-b" 10
-e2e_wait_text "Muse Coding" 10
+e2e_wait_text "Muse" 10
 e2e_scroll_to_text "failed 2026-11-29T07:00:00Z" 12
 e2e_wait_text "session run failed: pi exited 1" 10
 
