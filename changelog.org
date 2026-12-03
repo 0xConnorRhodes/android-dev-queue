@@ -1,3 +1,19 @@
+* Needs-input questions and answers in the app (v23)
+<2026-12-02 Wed>
+
+Needs-input questions now live in the app. A session whose worker
+is waiting on the user's decision badges its card "Needs input",
+and its detail screen shows the question with a reply field and
+a Send button: the answer is written back to the session record
+through the queue API, the pending state clears, and the
+question and answer stay visible in a new Input history section
+of the detail. The needs-input notification now reads as the
+session title plus the first line of the question. The web
+manager offers the same reply box, and an answer given in chat
+is recorded through the same endpoint. The daemon wakes the
+owning chat once when an answer lands, so the manager can pass
+it to the worker.
+
 * Latest activity detail view (v22)
 <2026-12-02 Wed>
 

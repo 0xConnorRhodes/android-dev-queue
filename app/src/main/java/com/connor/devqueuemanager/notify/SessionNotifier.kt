@@ -59,8 +59,12 @@ object SessionNotifier {
             SessionEventKind.FINISHED ->
                 "Session finished" to "${s.title} is ready for your review"
             SessionEventKind.NEEDS_INPUT ->
-                "Session needs input" to
-                    (s.needsInputQuestion ?: s.title)
+                // Plain copy per the brief: the session title and
+                // the first line of the question; no record ids.
+                s.title to
+                    (s.needsInputQuestion
+                        ?.lineSequence()?.firstOrNull { it.isNotBlank() }
+                        ?: "Needs your input")
             SessionEventKind.ESCALATED ->
                 "Session escalated" to
                     "${s.title} hit the review round limit"

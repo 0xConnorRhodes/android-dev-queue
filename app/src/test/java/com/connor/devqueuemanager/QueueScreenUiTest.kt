@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -22,9 +23,12 @@ import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.QueueUiState
+import com.connor.devqueuemanager.data.InputExchange
 import com.connor.devqueuemanager.data.Session
 import com.connor.devqueuemanager.ui.QueueActions
 import com.connor.devqueuemanager.ui.QueueScreen
+import com.connor.devqueuemanager.ui.SessionDetail
+import com.connor.devqueuemanager.ui.theme.DevQueueTheme
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,6 +51,8 @@ private fun session(
     resumeRequested: Boolean = false,
     failReason: String? = null,
     threadId: String? = null,
+    needsInputQuestion: String? = null,
+    inputHistory: List<InputExchange> = emptyList(),
 ) = Session(
     id = id, title = title, env = "host-c", state = "queued",
     parked = parked, resumeRequested = resumeRequested,
@@ -54,6 +60,9 @@ private fun session(
     displaySection = section, displayLabel = label,
     failReason = failReason, threadId = threadId, finishedAt = finishedAt,
     reviewedAt = null, model = model, modelLabel = modelLabel,
+    needsInputQuestion = needsInputQuestion,
+    needsInputAt = if (needsInputQuestion != null) "2026-12-02T12:30:00Z" else null,
+    inputHistory = inputHistory,
 )
 
 /** Rung 1: render the full screen under Robolectric and assert section
@@ -88,6 +97,7 @@ class QueueScreenUiTest {
         override fun reorder(order: List<String>) { calls.add("reorder:$order") }
         override fun setModel(id: String, model: String) { calls.add("model:$id:$model") }
         override fun startNow(id: String) { calls.add("start:$id") }
+        override fun answer(id: String, answer: String) { calls.add("answer:$id:$answer") }
         override fun clearFailed(ids: List<String>) { calls.add("clearFailed:$ids") }
     }
 
@@ -676,5 +686,41 @@ class QueueScreenUiTest {
             .config[SemanticsActions.OnClick].action?.invoke()
         rule.waitForIdle()
         assertTrue(exists("From a notification"))
+    }
+
+    @Test
+    fun needsInputBadgeOnCard() {
+        setContent(QueueUiState.Ready(state(
+            running = listOf(session("r1", "Beta work", section = "running",
+                needsInputQuestion = "Which host?")),
+        )))
+        scrollTo("Beta work")
+        assertTrue(exists("Needs input"))
+    }
+
+    @Test
+    fun detailAnswerFlow() {
+        val actions = RecordingActions()
+        val s = session("n1", "Native task", section = "running",
+            needsInputQuestion = "Which host?",
+            inputHistory = listOf(InputExchange(
+                question = "First question?", at = "2026-12-02T11:00:00Z",
+                answer = "first answer", answeredAt = "2026-12-02T11:05:00Z")))
+        rule.setContent {
+            DevQueueTheme {
+                SessionDetail(s = s, actions = actions, onBack = {})
+            }
+        }
+        rule.waitForIdle()
+        // The pending question, the reply field, and the answered
+        // history all render in the detail.
+        assertTrue(exists("Which host?"))
+        assertTrue(exists("Q: First question?"))
+        assertTrue(exists("A: first answer"))
+        rule.onNodeWithTag("answer-input").performTextInput("the first host")
+        rule.waitForIdle()
+        rule.onNodeWithTag("answer-send").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("answer:n1:the first host"), actions.calls)
     }
 }

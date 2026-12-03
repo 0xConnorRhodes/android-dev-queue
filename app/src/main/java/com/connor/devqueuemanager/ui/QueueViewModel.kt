@@ -33,5 +33,6 @@ class QueueViewModel(app: Application) : AndroidViewModel(app), QueueActions {
     override fun reorder(order: List<String>) = repo.reorder(order)
     override fun setModel(id: String, model: String) = repo.setModel(id, model)
     override fun startNow(id: String) = repo.startNow(id)
+    override fun answer(id: String, answer: String) = repo.answer(id, answer)
     override fun clearFailed(ids: List<String>) = repo.clearFailed(ids)
 }

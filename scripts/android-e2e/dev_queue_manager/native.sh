@@ -182,7 +182,9 @@ adb_e shell input keyevent 3
 sleep 4
 
 seed_native running running "Which host?" "" ""
-wait_notification "Session needs input"
+# Needs-input push copy is the session title + the question's
+# first line, so the question text is what the dump carries.
+wait_notification "Which host?"
 adb_e shell input keyevent 3
 sleep 2
 

@@ -146,6 +146,25 @@ class Backend:
             doc["model"] = model
             doc["provider"] = MODEL_PROVIDERS[model]
             doc["model_label"] = labels[model]
+        elif action == "answer":
+            # Mirrors the real answer route (can_answer /
+            # apply_answer): only while a question is pending; the
+            # pair moves to input_history and the pending state
+            # clears.
+            pending = doc.get("needs_input")
+            if not pending or not pending.get("question"):
+                return 409, {"error": f"cannot answer a session in state {state}"}
+            text = ((body or {}).get("answer") or "").strip()
+            if not text:
+                return 400, {"error": "answer must be a non-empty string"}
+            history = doc.get("input_history") or []
+            history.append({"question": pending.get("question"),
+                            "at": pending.get("at"),
+                            "answer": text,
+                            "answered_at": now(),
+                            "answer_wake_sent": False})
+            doc["input_history"] = history
+            doc["needs_input"] = None
         elif action == "start":
             if state != "queued":
                 return 409, {"error": f"cannot start a session in state {state}"}

@@ -110,6 +110,7 @@ interface QueueActions {
     fun reorder(order: List<String>)
     fun setModel(id: String, model: String)
     fun startNow(id: String)
+    fun answer(id: String, answer: String)
     fun clearFailed(ids: List<String>)
 }
 
@@ -898,6 +899,34 @@ fun SessionDetail(
             s.needsInputAt?.let {
                 Text("Asked: $it", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            var draft by remember(s.id) { mutableStateOf("") }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                label = { Text("Your answer") },
+                modifier = Modifier.fillMaxWidth().testTag("answer-input"),
+            )
+            Button(
+                onClick = {
+                    actions.answer(s.id, draft.trim())
+                    draft = ""
+                },
+                enabled = draft.isNotBlank(),
+                modifier = Modifier.testTag("answer-send"),
+            ) { Text("Send") }
+        }
+
+        if (s.inputHistory.isNotEmpty()) {
+            DetailSection("Input history")
+            s.inputHistory.forEach { e ->
+                Text("Q: ${e.question}", fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold)
+                Text("A: ${e.answer}", fontSize = 13.sp)
+                e.answeredAt?.let {
+                    Text("Answered: $it", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 

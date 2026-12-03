@@ -309,6 +309,36 @@ class QueueStateTest {
     }
 
     @Test
+    fun inputHistoryParses() {
+        val s = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [],
+          "running": [{"id": "n1", "title": "Native task", "env": "host-a",
+            "state": "running", "position": 0, "branch": "native/x",
+            "scopes": [], "external": false,
+            "display_section": "running", "display_label": "working",
+            "engine": "muse-native",
+            "needs_input": {"question": "Second question?",
+              "at": "2026-12-02T14:00:00Z"},
+            "input_history": [{"question": "Which host?",
+              "at": "2026-12-02T12:30:00Z", "answer": "the first host",
+              "answered_at": "2026-12-02T12:45:00Z",
+              "answer_wake_sent": true}],
+            "finished_at": null, "reviewed_at": null}],
+          "finished": [], "reviewed": [], "token_reset": null}""")
+        val n = s.running.single()
+        assertEquals("Second question?", n.needsInputQuestion)
+        assertEquals(1, n.inputHistory.size)
+        val e = n.inputHistory[0]
+        assertEquals("Which host?", e.question)
+        assertEquals("2026-12-02T12:30:00Z", e.at)
+        assertEquals("the first host", e.answer)
+        assertEquals("2026-12-02T12:45:00Z", e.answeredAt)
+        // A record with no input_history parses to an empty list.
+        val p = QueueState.parse(sample).queued[0]
+        assertTrue(p.inputHistory.isEmpty())
+    }
+
+    @Test
     fun badgeRowsPinEngineAndModelChips() {
         // A native (Muse) record's badges are exactly [Muse]:
         // no engine badge, just the model chip.

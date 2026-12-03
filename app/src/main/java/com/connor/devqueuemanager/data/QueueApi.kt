@@ -54,6 +54,15 @@ class QueueApi(
         call("api/sessions/${Uri.encode(id)}/$action", JSONObject())
     }
 
+    /** POST api/sessions/<id>/answer {answer}: records the user's
+     *  answer to the session's pending needs-input question. The
+     *  server moves the pair into the record's input_history and
+     *  clears the pending question. */
+    fun answer(id: String, answer: String) {
+        val body = JSONObject().put("answer", answer)
+        call("api/sessions/${Uri.encode(id)}/answer", body)
+    }
+
     fun setModel(id: String, model: String) {
         // Model only: the server derives the provider from it and
         // rejects any payload that carries a provider field.

@@ -269,6 +269,13 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
                     .put("question", s.needsInputQuestion)
                     .put("at", s.needsInputAt ?: JSONObject.NULL))
             }
+            o.put("input_history", org.json.JSONArray().apply {
+                for (e in s.inputHistory) put(JSONObject()
+                    .put("question", e.question)
+                    .put("at", e.at ?: JSONObject.NULL)
+                    .put("answer", e.answer)
+                    .put("answered_at", e.answeredAt ?: JSONObject.NULL))
+            })
             o.put("escalated_at", s.escalatedAt ?: JSONObject.NULL)
             arr.put(o)
         }
@@ -313,6 +320,7 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     fun unreview(id: String) = act { api.sessionAction(id, "unreview") }
     fun setModel(id: String, model: String) = act { api.setModel(id, model) }
     fun startNow(id: String) = act { api.sessionAction(id, "start") }
+    fun answer(id: String, answer: String) = act { api.answer(id, answer) }
     fun move(id: String, direction: String) = act { api.move(id, direction) }
     fun reorder(order: List<String>) = act { api.reorder(order) }
 }

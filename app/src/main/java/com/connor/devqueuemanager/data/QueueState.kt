@@ -13,6 +13,16 @@ data class ReviewLogEntry(
     val note: String? = null,
 )
 
+/** One answered needs-input exchange: the worker's question and
+ *  the user's answer, kept in the session detail history (newest
+ *  last, the order the API returns them). */
+data class InputExchange(
+    val question: String = "",
+    val at: String? = null,
+    val answer: String = "",
+    val answeredAt: String? = null,
+)
+
 /** One entry of a native session's run_log: one command the host
  *  ran in the session worktree (ws-run), with its exit code and the
  *  tail of its combined output. */
@@ -67,6 +77,7 @@ data class Session(
     val runLog: List<RunLogEntry> = emptyList(),
     val needsInputQuestion: String? = null,
     val needsInputAt: String? = null,
+    val inputHistory: List<InputExchange> = emptyList(),
     val escalatedAt: String? = null,
 ) {
     val engineLabel: String get() = engineLabelFor(engine)
@@ -112,6 +123,7 @@ fun badgesFor(s: Session): List<String> = buildList {
     add(s.modelLabel)
     if (s.startRequested) add("start requested")
     if (s.exclusive) add("Exclusive")
+    if (s.needsInputQuestion != null) add("Needs input")
 }
 
 /** "12 min ago" for an ISO-8601 timestamp, against [now]. Blank
@@ -224,7 +236,21 @@ data class QueueState(
                     runLog = parseRunLog(s.optJSONArray("run_log")),
                     needsInputQuestion = needsInput?.let { optText(it, "question") },
                     needsInputAt = needsInput?.let { optText(it, "at") },
+                    inputHistory = parseInputHistory(s.optJSONArray("input_history")),
                     escalatedAt = optText(s, "escalated_at"),
+                )
+            }
+        }
+
+        private fun parseInputHistory(arr: JSONArray?): List<InputExchange> {
+            if (arr == null) return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val e = arr.optJSONObject(i) ?: return@mapNotNull null
+                InputExchange(
+                    question = e.optString("question", ""),
+                    at = optText(e, "at"),
+                    answer = e.optString("answer", ""),
+                    answeredAt = optText(e, "answered_at"),
                 )
             }
         }
