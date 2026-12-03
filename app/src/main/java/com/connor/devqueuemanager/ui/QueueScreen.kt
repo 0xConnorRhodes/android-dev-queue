@@ -635,6 +635,7 @@ fun SessionCard(
         // The model powering the session, on every card in every section.
         add(s.modelLabel)
         if (s.startRequested) add("start requested")
+        if (s.exclusive) add("Exclusive")
     }
     Card(
         colors = CardDefaults.cardColors(
@@ -863,6 +864,7 @@ fun SessionDetail(
             if (s.displayLabel.isNotBlank()) Badge(s.displayLabel)
             if (s.external) Badge("external")
             if (s.parked) Badge("Parked")
+            if (s.exclusive) Badge("Exclusive")
         }
         val meta = listOf(s.env, s.branch, s.scopes.joinToString(", "))
             .filter { it.isNotBlank() }

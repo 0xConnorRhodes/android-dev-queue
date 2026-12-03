@@ -36,6 +36,7 @@ data class Session(
     val branch: String,
     val scopes: List<String>,
     val external: Boolean,
+    val exclusive: Boolean = false,
     val displaySection: String, // queued | running | failed | finished | hidden
     val displayLabel: String,
     val failReason: String? = null,
@@ -144,6 +145,7 @@ data class QueueState(
                     branch = s.optString("branch", ""),
                     scopes = jsonArrayToStrings(s.optJSONArray("scopes")),
                     external = s.optBoolean("external", false),
+                    exclusive = s.optBoolean("exclusive", false),
                     displaySection = s.optString("display_section", ""),
                     displayLabel = s.optString("display_label", ""),
                     failReason = optText(s, "fail_reason"),

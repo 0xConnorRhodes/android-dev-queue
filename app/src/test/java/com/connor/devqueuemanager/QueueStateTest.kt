@@ -143,6 +143,20 @@ class QueueStateTest {
     }
 
     @Test
+    fun exclusiveRecordParses() {
+        val s = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [{"id": "x1", "title": "Infra change", "env": "host-c",
+            "state": "queued", "exclusive": true,
+            "position": 10, "branch": "t3/infra", "scopes": [],
+            "external": false, "display_section": "queued",
+            "display_label": "", "finished_at": null,
+            "reviewed_at": null}],
+          "running": [], "finished": [], "reviewed": [],
+          "token_reset": null}""")
+        assertTrue(s.queued.single().exclusive)
+    }
+
+    @Test
     fun nullTokenResetParses() {
         val s = QueueState.parse(sample.replace(
             "\"token_reset\": \"Tokens reset at Tue Nov 24, 9:00 AM CST\"",
