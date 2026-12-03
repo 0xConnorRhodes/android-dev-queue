@@ -4,9 +4,6 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:name=".QueueApp"
@@ -33,27 +30,16 @@
             </intent-filter>
         </activity>
 
-        <!-- Queue watcher: polls the queue API and posts the
-             session-event notifications. specialUse, the
-             established pattern (dataSync is capped at 6h/24h
-             on Android 15 and banned from boot starts). -->
+        <!-- UnifiedPush endpoint: the ntfy distributor holds the
+             connection and wakes this service per session-event
+             push. No foreground service, so no persistent
+             notification. -->
         <service
-            android:name=".notify.SessionWatchService"
-            android:exported="false"
-            android:stopWithTask="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Dev session queue watcher: polls the queue and posts finished, needs-input, and escalated session notifications" />
-        </service>
-
-        <receiver
-            android:name=".notify.BootReceiver"
-            android:enabled="true"
-            android:exported="true">
+            android:name=".notify.QueuePushService"
+            android:exported="false">
             <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
             </intent-filter>
-        </receiver>
+        </service>
     </application>
 </manifest>

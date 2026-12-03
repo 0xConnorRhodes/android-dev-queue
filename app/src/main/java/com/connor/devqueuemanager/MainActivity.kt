@@ -22,7 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.connor.devqueuemanager.notify.SessionNotifier
-import com.connor.devqueuemanager.notify.SessionWatchService
+import com.connor.devqueuemanager.notify.PushRegistrar
 import com.connor.devqueuemanager.ui.QueueScreen
 import com.connor.devqueuemanager.ui.QueueViewModel
 import com.connor.devqueuemanager.ui.theme.DevQueueTheme
@@ -38,7 +38,11 @@ class MainActivity : ComponentActivity() {
         // (a white-on-white bug came from auto() over a pinned light theme).
         enableEdgeToEdge()
         requestNotificationPermission()
-        SessionWatchService.start(this)
+        // Session-event notifications arrive by UnifiedPush (the
+        // ntfy distributor holds the connection): no foreground
+        // service, no persistent notification.
+        PushRegistrar.register(this)
+        PushRegistrar.shipSavedEndpoint(this)
         handleSessionIntent(intent)
         setContent {
             val dark = isSystemInDarkTheme()

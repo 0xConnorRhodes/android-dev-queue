@@ -59,6 +59,7 @@ class Backend:
         self.token_reset = None
         self.sessions = {}  # id -> clean-shaped dict (insertion ordered)
         self.settled_threads = []  # thread ids the close action settled
+        self.push_devices = {}  # device id -> UnifiedPush endpoint
 
     # ---- shaping (mirrors app.py state()) ----
     def state(self):
@@ -213,6 +214,24 @@ class Backend:
             self.sessions[doc_id]["position"] = new_pos
         return changes
 
+    # ---- push endpoints (mirrors the real register routes) ----
+    def push_register(self, body):
+        device_id = ((body or {}).get("device_id") or "").strip()
+        endpoint = ((body or {}).get("endpoint") or "").strip()
+        if not device_id or not endpoint:
+            return 400, {"error": "device_id and endpoint are required"}
+        if not endpoint.startswith("https://"):
+            return 400, {"error": "endpoint must be an https URL"}
+        self.push_devices[device_id] = endpoint
+        return 200, {"devices": len(self.push_devices)}
+
+    def push_unregister(self, body):
+        device_id = ((body or {}).get("device_id") or "").strip()
+        if not device_id:
+            return 400, {"error": "device_id is required"}
+        self.push_devices.pop(device_id, None)
+        return 200, {"devices": len(self.push_devices)}
+
     def set_config(self, body):
         if "native_target" in body:
             try:
@@ -281,6 +300,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"state": BACKEND.state(),
                              "sessions": list(BACKEND.sessions.values()),
                              "settled_threads": BACKEND.settled_threads,
+                             "push_devices": BACKEND.push_devices,
                              "quota": QUOTA})
         elif path == MOUNT + "api/models":
             if not self._authorized():
@@ -338,7 +358,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(400, {"error": "seed body has neither sessions nor quota"})
             return
-        if path == MOUNT + "api/config":
+        if path == MOUNT + "api/push/register":
+            if not self._authorized():
+                return
+            code, payload = BACKEND.push_register(body)
+            self._send(code, payload)
+        elif path == MOUNT + "api/push/unregister":
+            if not self._authorized():
+                return
+            code, payload = BACKEND.push_unregister(body)
+            self._send(code, payload)
+        elif path == MOUNT + "api/config":
             if not self._authorized():
                 return
             code, payload = BACKEND.set_config(body)

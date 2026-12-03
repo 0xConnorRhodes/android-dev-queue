@@ -65,6 +65,24 @@ class QueueApi(
         call("api/sessions/${Uri.encode(id)}/answer", body)
     }
 
+    /**
+     * Register this device's UnifiedPush endpoint for session-event
+     * pushes. The server upserts by device id, so re-shipping the
+     * same endpoint on every app open is a no-op there.
+     */
+    fun registerPush(deviceId: String, endpoint: String) {
+        val body = JSONObject()
+            .put("device_id", deviceId)
+            .put("endpoint", endpoint)
+        call("api/push/register", body)
+    }
+
+    /** Drop this device's push endpoint (UnifiedPush unregistered). */
+    fun unregisterPush(deviceId: String) {
+        val body = JSONObject().put("device_id", deviceId)
+        call("api/push/unregister", body)
+    }
+
     fun setModel(id: String, model: String) {
         // Model only: the server derives the provider from it and
         // rejects any payload that carries a provider field.

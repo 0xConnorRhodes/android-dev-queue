@@ -1,3 +1,15 @@
+* Session notifications without a persistent notification
+<2026-12-03 Thu>
+
+Session finished, needs-input, and escalated notifications now
+arrive by UnifiedPush through the ntfy distributor, the same
+path the common UnifiedPush setup uses. The app no longer
+runs a foreground service to watch the queue, so the persistent
+"Dev session queue watch" notification is gone. The queue
+daemon detects the events and pushes them to the endpoints the
+app registers with the queue API. Notification content and the
+tap-through to the session detail are unchanged.
+
 * Native sessions target control in the app (v24)
 <2026-12-02 Wed>
 
