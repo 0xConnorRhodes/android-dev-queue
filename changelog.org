@@ -1,4 +1,4 @@
-* Session notifications without a persistent notification
+* Session notifications without a persistent notification (v25)
 <2026-12-03 Thu>
 
 Session finished, needs-input, and escalated notifications now
