@@ -93,7 +93,7 @@ if printf '%s' "$notifs" | grep -q "Dev session queue watch"; then
 fi
 
 # --- a delivered finished push posts the session notification ----------------
-adb_e shell am broadcast -a com.connor.devqueuemanager.PUSH_TEST \
+adb_e shell am broadcast -p "$PKG" -a com.connor.devqueuemanager.PUSH_TEST \
     --es kind finished --es session_id "$SID" --es title "$TITLE" >/dev/null
 if ! wait_notification_text "Session finished"; then
     echo "e2e: the finished push produced no notification" >&2
@@ -105,7 +105,7 @@ if ! grep -q "$TITLE is ready for your review" "$E2E_OUT/notifications.txt"; the
 fi
 
 # --- a needs-input push posts the title + the question ------------------------
-adb_e shell am broadcast -a com.connor.devqueuemanager.PUSH_TEST \
+adb_e shell am broadcast -p "$PKG" -a com.connor.devqueuemanager.PUSH_TEST \
     --es kind needs_input --es session_id "$SID" --es title "$TITLE" \
     --es question "$QUESTION" >/dev/null
 if ! wait_notification_text "$QUESTION"; then
