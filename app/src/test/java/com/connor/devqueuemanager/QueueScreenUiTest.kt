@@ -1,6 +1,8 @@
 package com.connor.devqueuemanager
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -667,17 +669,36 @@ class QueueScreenUiTest {
         scrollTo("Full detail").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("session-detail").assertExists()
-        // Latest activity leads: the newest status is on the card
-        // and heads the feed, above the older entry. The brief is
-        // collapsed until its toggle fires.
+        // Detail order: the pending question leads (Needs input),
+        // then the Latest Activity card, then the feed newest
+        // first, then Brief, Review, and the run log. The brief is
+        // collapsed until its toggle fires. Order is read off the
+        // semantics tree, not bounds: below the fold a node reports
+        // empty bounds under Robolectric, and the answer field
+        // pushed the feed below the fold.
         assertTrue(exists("LATEST ACTIVITY"))
         assertTrue(exists("half done"))
         assertTrue(exists("started work"))
-        val latestTop = rule.onAllNodesWithText("half done")
-            .fetchSemanticsNodes().minOf { it.boundsInRoot.top }
-        val olderTop = rule.onNodeWithText("started work")
-            .fetchSemanticsNode().boundsInRoot.top
-        assertTrue(latestTop < olderTop)
+        val texts = mutableListOf<String>()
+        fun collect(node: SemanticsNode) {
+            if (SemanticsProperties.Text in node.config) {
+                node.config[SemanticsProperties.Text]
+                    .forEach { texts.add(it.text) }
+            }
+            node.children.forEach { collect(it) }
+        }
+        collect(rule.onNodeWithTag("session-detail")
+            .fetchSemanticsNode())
+        assertTrue(texts.indexOf("Which host?") <
+            texts.indexOf("LATEST ACTIVITY"))
+        assertTrue(texts.indexOf("half done") <
+            texts.indexOf("started work"))
+        assertTrue(texts.lastIndexOf("half done") <
+            texts.indexOf("started work"))
+        assertTrue(texts.indexOf("started work") <
+            texts.indexOf("Rounds: 1"))
+        assertTrue(texts.indexOf("Rounds: 1") <
+            texts.indexOf("$ pytest -q"))
         assertTrue(!exists("Build the thing"))
         rule.onNodeWithTag("brief-toggle").fetchSemanticsNode()
             .config[SemanticsActions.OnClick].action?.invoke()
