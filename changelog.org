@@ -1,4 +1,4 @@
-* Back from a session's full detail returns to the list
+* Back from a session's full detail returns to the list (v27)
 <2026-12-03 Thu>
 
 Pressing the system back button (or back gesture) while viewing a
