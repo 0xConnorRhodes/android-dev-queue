@@ -1,3 +1,16 @@
+* Back from a session's full detail returns to the list
+<2026-12-03 Thu>
+
+Pressing the system back button (or back gesture) while viewing a
+session's full detail now returns to the session list instead of
+closing the app. The detail is shown by swapping the list content
+inside the app's single activity, and nothing handled the back
+press, so it fell through to the activity and finished it. The
+screen now handles back while a detail is open; back from the
+list itself is unchanged. The list also keeps its scroll
+position across the round trip, and its section fold state
+already survived.
+
 * Session notifications without a persistent notification (v25)
 <2026-12-03 Thu>
 

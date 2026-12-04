@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -133,6 +135,12 @@ fun QueueScreen(
     // tap delivered through openSessionId). Saveable so a fold or
     // theme recreation keeps the detail open.
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Hoisted out of QueueList: QueueList leaves composition while
+    // a detail is open, so a list state remembered there would
+    // reset the scroll position on the way back. Remembered here
+    // it survives the round trip. (The section fold state is
+    // rememberSaveable inside QueueList and already survives.)
+    val listState = rememberLazyListState()
     LaunchedEffect(openSessionId) {
         if (openSessionId != null) {
             detailId = openSessionId
@@ -188,6 +196,14 @@ fun QueueScreen(
                 val detail = detailId?.let { id ->
                     s.state.allSessions().firstOrNull { it.id == id }
                 }
+                // The detail is a content swap inside this activity,
+                // not a separate destination: with no handler the
+                // system back press falls through to the activity
+                // and finishes it, leaving the app entirely. Back
+                // closes the detail back to the list; from the list
+                // itself the handler is disabled and back keeps its
+                // platform behavior.
+                BackHandler(enabled = detail != null) { detailId = null }
                 if (detail != null) {
                     SessionDetail(
                         detail, actions,
@@ -199,6 +215,7 @@ fun QueueScreen(
                         s.state, quota, actions,
                         Modifier.weight(1f).fillMaxWidth(), models,
                         onOpenDetail = { detailId = it },
+                        listState = listState,
                     )
                 }
             }
@@ -275,6 +292,7 @@ fun QueueList(
     modifier: Modifier = Modifier,
     models: List<ModelOption> = emptyList(),
     onOpenDetail: (String) -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
     // The queued order lives locally while a drag is in flight; a fresh
     // server state replaces it wholesale.
@@ -324,7 +342,7 @@ fun QueueList(
     var dragStartOrder by remember { mutableStateOf<List<String>?>(null) }
 
     LazyColumn(
-        state = rememberLazyListState(),
+        state = listState,
         modifier = modifier
             .testTag("queue-list"),   // UI tests scroll it (Robolectric viewport is small)
         contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp),

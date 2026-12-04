@@ -716,6 +716,29 @@ class QueueScreenUiTest {
     }
 
     @Test
+    fun systemBackFromDetailReturnsToList() {
+        setContent(QueueUiState.Ready(state(
+            running = listOf(session("r1", "Beta work", section = "running")),
+        )))
+        scrollTo("Full detail").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("session-detail").assertExists()
+        // The system back press is handled by the screen: it closes
+        // the detail back to the list instead of finishing the
+        // activity (the reported bug: back from a session's detail
+        // left the app entirely, landing on the home screen).
+        rule.runOnUiThread {
+            rule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithTag("session-detail")
+            .fetchSemanticsNodes().isEmpty())
+        assertTrue(!rule.activity.isFinishing)
+        assertTrue(!rule.activity.isDestroyed)
+        scrollTo("Beta work").assertExists()
+    }
+
+    @Test
     fun detailOpensFromOpenSessionId() {
         val native = session("n9", "Deep linked").copy(
             engine = "muse-native", brief = "From a notification")
