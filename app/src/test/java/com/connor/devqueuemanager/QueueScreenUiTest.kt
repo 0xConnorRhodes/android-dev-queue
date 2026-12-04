@@ -13,8 +13,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
+import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
@@ -717,9 +720,25 @@ class QueueScreenUiTest {
 
     @Test
     fun systemBackFromDetailReturnsToList() {
-        setContent(QueueUiState.Ready(state(
-            running = listOf(session("r1", "Beta work", section = "running")),
-        )))
+        // Own setContent block (not the helper) so the test can
+        // capture the host activity and dispatch a real system back
+        // press through its OnBackPressedDispatcher.
+        val actions = RecordingActions()
+        recording = actions
+        var host: Activity? = null
+        rule.setContent {
+            host = LocalContext.current as Activity
+            QueueScreen(
+                ui = QueueUiState.Ready(state(
+                    running = listOf(session("r1", "Beta work",
+                        section = "running")))),
+                quota = QuotaUiState(), errors = MutableSharedFlow(),
+                actions = actions,
+                models = listOf(
+                    ModelOption("muse/muse-coding", "Muse", "pi")),
+            )
+        }
+        rule.waitForIdle()
         scrollTo("Full detail").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("session-detail").assertExists()
@@ -727,14 +746,13 @@ class QueueScreenUiTest {
         // the detail back to the list instead of finishing the
         // activity (the reported bug: back from a session's detail
         // left the app entirely, landing on the home screen).
-        rule.runOnUiThread {
-            rule.activity.onBackPressedDispatcher.onBackPressed()
-        }
+        val activity = host as ComponentActivity
+        activity.onBackPressedDispatcher.onBackPressed()
         rule.waitForIdle()
         assertTrue(rule.onAllNodesWithTag("session-detail")
             .fetchSemanticsNodes().isEmpty())
-        assertTrue(!rule.activity.isFinishing)
-        assertTrue(!rule.activity.isDestroyed)
+        assertTrue(!activity.isFinishing)
+        assertTrue(!activity.isDestroyed)
         scrollTo("Beta work").assertExists()
     }
 
