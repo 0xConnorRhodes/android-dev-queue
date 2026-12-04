@@ -49,11 +49,16 @@ adb_e shell input keyevent 4
 e2e_wait_gone "State:" 15
 e2e_wait_text "$TITLE" 15
 e2e_wait_text "Full detail" 15
-# The app must still be the focused window.
+# The app must still be the resumed activity. (Probe via
+# topResumedActivity: the mCurrentFocus line of dumpsys window
+# windows sits at the tail of a very large dump and intermittently
+# never arrives over the adb channel on the pool AVDs, while the
+# activities dump is small and names the resumed activity up
+# front.)
 focus=""
 for _ in $(seq 1 10); do
-    focus=$(adb_e shell dumpsys window windows 2>/dev/null \
-        | grep -a "mCurrentFocus" | head -1 || true)
+    focus=$(adb_e shell dumpsys activity activities 2>/dev/null \
+        | grep -a "topResumedActivity" | head -1 || true)
     case "$focus" in *"$PKG"*) break ;; *) sleep 1 ;; esac
 done
 case "$focus" in
@@ -69,8 +74,8 @@ e2e_screenshot 02-back-to-list
 adb_e shell input keyevent 4
 left=0
 for _ in $(seq 1 10); do
-    focus=$(adb_e shell dumpsys window windows 2>/dev/null \
-        | grep -a "mCurrentFocus" | head -1 || true)
+    focus=$(adb_e shell dumpsys activity activities 2>/dev/null \
+        | grep -a "topResumedActivity" | head -1 || true)
     case "$focus" in *"$PKG"*) sleep 1 ;; *) left=1; break ;; esac
 done
 [ "$left" = "1" ] || {
