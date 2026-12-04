@@ -11,6 +11,17 @@ list itself is unchanged. The list also keeps its scroll
 position across the round trip, and its section fold state
 already survived.
 
+* Tap a session's description to open its full detail (v26)
+<2026-12-03 Thu>
+
+The session card's "Full detail" button is gone. Tapping the
+card's description block (the meta line with env, branch, and
+scopes, plus the completed or failed timestamp) now opens the
+same full detail view the button opened. The per-section card
+actions (Mark reviewed, Park, and the rest) are unchanged, and
+the description tap target applies to cards in every section:
+queued, running, failed, finished, and reviewed.
+
 * Session notifications without a persistent notification (v25)
 <2026-12-03 Thu>
 

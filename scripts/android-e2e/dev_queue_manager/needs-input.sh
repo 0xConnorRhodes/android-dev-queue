@@ -53,7 +53,13 @@ e2e_wait_text "E2E NeedsInput Probe $N1" 15
 # The pending question badges the card in the queue list.
 e2e_assert_text "Needs input"
 
-e2e_tap_text "Full detail"
+# No Full detail button anymore: tap the card's description (the
+# meta line) to open the detail.
+if e2e_node_bounds "Full detail" >/dev/null 2>&1; then
+    echo "e2e: a Full detail button is still showing on the card" >&2
+    exit 1
+fi
+e2e_tap_text_substring "native/needs-input-probe"
 e2e_wait_text "$QUESTION" 15
 e2e_assert_text "Needs input"
 # The answered history renders below the pending question.

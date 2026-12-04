@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -669,7 +670,11 @@ class QueueScreenUiTest {
         assertTrue(exists("Muse"))
         assertTrue(rule.onAllNodesWithText("Native")
             .fetchSemanticsNodes().isEmpty())
-        scrollTo("Full detail").performClick()
+        // No Full detail button anymore: tapping the description
+        // block (here the meta line) opens the detail.
+        assertTrue(!exists("Full detail"))
+        scrollTo("host-a · native/x · the queue daemon")
+            .performTouchInput { click(center) }
         rule.waitForIdle()
         rule.onNodeWithTag("session-detail").assertExists()
         // Detail order: the pending question leads (Needs input),
@@ -739,7 +744,11 @@ class QueueScreenUiTest {
             )
         }
         rule.waitForIdle()
-        scrollTo("Full detail").performClick()
+        // Open the detail by tapping the card's description
+        // block (the meta line); there is no Full detail
+        // button anymore.
+        scrollTo("host-c · t3/x · apps")
+            .performTouchInput { click(center) }
         rule.waitForIdle()
         rule.onNodeWithTag("session-detail").assertExists()
         // The system back press is handled by the screen: it closes
@@ -754,6 +763,27 @@ class QueueScreenUiTest {
         assertTrue(!activity.isFinishing)
         assertTrue(!activity.isDestroyed)
         scrollTo("Beta work").assertExists()
+    }
+
+    @Test
+    fun finishedCardDescriptionTapOpensDetail() {
+        setContent(QueueUiState.Ready(state(
+            finished = listOf(session("f1", "Done task", section = "finished",
+                finishedAt = "2026-12-03T16:39:55Z")),
+        )))
+        scrollTo("Done task")
+        // The card keeps its Mark reviewed action and has no Full
+        // detail button; the description block is the tap target.
+        assertTrue(exists("Mark reviewed"))
+        assertTrue(!exists("Full detail"))
+        // Tap the completed line, part of the description block.
+        scrollTo("completed 2026-12-03T16:39:55Z")
+            .performTouchInput { click(center) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("session-detail").assertExists()
+        rule.onNodeWithText("Back").performClick()
+        rule.waitForIdle()
+        scrollTo("Done task").assertExists()
     }
 
     @Test
