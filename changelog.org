@@ -1,4 +1,4 @@
-* Tap a session's description to open its full detail
+* Tap a session's description to open its full detail (v26)
 <2026-12-03 Thu>
 
 The session card's "Full detail" button is gone. Tapping the
