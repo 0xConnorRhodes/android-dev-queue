@@ -146,7 +146,7 @@ class QueueScreenUiTest {
         rule.setContent {
             QueueScreen(ui = s, quota = quota, errors = MutableSharedFlow(), actions = actions,
                 models = listOf(
-                    ModelOption("muse/muse-coding", "Muse", "pi"),
+                    ModelOption("muse/muse-coding", "Muse", ""),
                     ModelOption("zai/glm-5.3-flash", "GLM-5.3-Flash", "pi"),
                     ModelOption("zai/glm-5.3", "GLM-5.3", "pi"),
                     ModelOption("zai/glm-5.4", "GLM-5.4", "pi"),
@@ -740,7 +740,7 @@ class QueueScreenUiTest {
                 quota = QuotaUiState(), errors = MutableSharedFlow(),
                 actions = actions,
                 models = listOf(
-                    ModelOption("muse/muse-coding", "Muse", "pi")),
+                    ModelOption("muse/muse-coding", "Muse", "")),
             )
         }
         rule.waitForIdle()

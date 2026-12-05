@@ -227,9 +227,12 @@ class QueueStateTest {
     @Test
     fun modelOptionsParse() {
         val models = ModelOption.parseList("""{"models": [
-          {"model": "muse/muse-coding", "label": "Muse", "provider": "pi"},
+          {"model": "muse/muse-coding", "label": "Muse", "provider": null},
           {"model": "claude-opus-5-5", "label": "Claude Opus 5.5", "provider": "claudeAgent"}]}""")
         assertEquals(2, models.size)
+        // Muse is native: the server sends a null provider, which
+        // parses as "" instead of failing the whole model list.
+        assertEquals("", models[0].provider)
         assertEquals("claudeAgent", models[1].provider)
     }
 

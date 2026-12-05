@@ -153,7 +153,9 @@ fun clockTime(iso: String?): String {
     return fmt.format(then)
 }
 
-/** One entry of GET api/models: the server registry row. */
+/** One entry of GET api/models: the server registry row.
+ *  Provider is a T3 harness name and is JSON null for the native
+ *  Muse model, which parses as "" here; it is never displayed. */
 data class ModelOption(val model: String, val label: String, val provider: String) {
     companion object {
         fun parseList(json: String): List<ModelOption> {
@@ -161,7 +163,7 @@ data class ModelOption(val model: String, val label: String, val provider: Strin
             return (0 until arr.length()).map { i ->
                 val m = arr.getJSONObject(i)
                 ModelOption(m.getString("model"), m.getString("label"),
-                            m.getString("provider"))
+                            m.optString("provider", ""))
             }
         }
     }

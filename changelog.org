@@ -1,3 +1,15 @@
+* Model list no longer fails on the native Muse model
+
+<2026-12-05 Sat>
+
+The dev queue server now sends a null provider for the Muse
+model, because Muse sessions run natively and have no T3
+provider. The app's model list parser read the provider with
+getString, which throws on a JSON null and would have failed
+the whole model list (leaving the model dropdown empty). It
+now reads the provider with optString, defaulting to empty;
+the provider is never displayed in the app.
+
 * Back from a session's full detail returns to the list (v27)
 <2026-12-03 Thu>
 
