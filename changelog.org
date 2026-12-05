@@ -1,4 +1,4 @@
-* Model list no longer fails on the native Muse model
+* Model list no longer fails on the native Muse model (v28)
 
 <2026-12-05 Sat>
 
