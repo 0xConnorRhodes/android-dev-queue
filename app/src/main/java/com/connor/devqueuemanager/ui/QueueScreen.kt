@@ -115,6 +115,7 @@ interface QueueActions {
     fun move(id: String, direction: String)
     fun reorder(order: List<String>)
     fun setModel(id: String, model: String)
+    fun setDefaultModel(model: String)
     fun startNow(id: String)
     fun answer(id: String, answer: String)
     fun clearFailed(ids: List<String>)
@@ -354,7 +355,7 @@ fun QueueList(
         state.tokenReset?.let { reset ->
             item(key = "token-reset") { TokenResetBanner(reset) }
         }
-        item(key = "controls") { ControlsCard(state, actions) }
+        item(key = "controls") { ControlsCard(state, actions, models) }
         item(key = "header") {
             Column {
                 Text("Dev session queue", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
@@ -808,12 +809,46 @@ private fun ModelDropdown(s: Session, actions: QueueActions, models: List<ModelO
     }
 }
 
+/** Default-model dropdown for the queue controls: the config
+ *  doc's default_model, shown from GET api/state and changed
+ *  through POST api/config, after which act() reloads state so the
+ *  shown value is the server's read-back. Options come from GET
+ *  api/models, the single registry; there is no bundled list. */
+@Composable
+private fun DefaultModelDropdown(state: QueueState, actions: QueueActions,
+                                 models: List<ModelOption>) {
+    var expanded by remember { mutableStateOf(false) }
+    val current = models.firstOrNull { it.model == state.defaultModel }
+    Box {
+        TextButton(
+            onClick = { expanded = true },
+            modifier = Modifier.testTag("default-model-dropdown"),
+        ) {
+            Text("Default model: ${current?.label ?: state.defaultModel}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            models.forEach { (model, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        expanded = false
+                        if (model != state.defaultModel) {
+                            actions.setDefaultModel(model)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
 /** Target + Set, the native (Muse) target with its running count,
  *  daemon enabled + toggle, Refresh, the web page's control bar. The
  *  target fields reset their text whenever the server value changes
  *  (same as the web page writing .value on every render). */
 @Composable
-private fun ControlsCard(state: QueueState, actions: QueueActions) {
+private fun ControlsCard(state: QueueState, actions: QueueActions,
+                         models: List<ModelOption> = emptyList()) {
     var targetText by remember(state.target) { mutableStateOf(state.target.toString()) }
     val parsedTarget = parseTarget(targetText)
     Card(
@@ -884,6 +919,7 @@ private fun ControlsCard(state: QueueState, actions: QueueActions) {
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            DefaultModelDropdown(state, actions, models)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Daemon: ", modifier = Modifier.weight(1f))
                 Text(

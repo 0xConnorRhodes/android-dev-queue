@@ -1,3 +1,16 @@
+* Default model dropdown in the queue controls
+
+<2026-12-10 Thu>
+
+The queue controls now show the queue's default model (the
+model a session enqueued with no model of its own gets) in a
+dropdown alongside the target and daemon controls. The options
+come from the server's model registry, the same list the
+per-session model dropdown uses; there is no bundled copy.
+Picking a different model saves it to the queue config through
+the API, and the control then shows the value the server reads
+back.
+
 * Model list no longer fails on the native Muse model (v28)
 
 <2026-12-05 Sat>

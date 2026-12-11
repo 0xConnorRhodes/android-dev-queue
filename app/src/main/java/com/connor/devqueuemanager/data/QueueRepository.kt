@@ -206,6 +206,7 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
         append("{\"target\":").append(s.target)
         append(",\"native_target\":").append(s.nativeTarget)
         append(",\"enabled\":").append(s.enabled)
+        append(",\"default_model\":").append(JSONObject.quote(s.defaultModel))
         append(",\"token_reset\":").append(s.tokenReset?.let { JSONObject.quote(it) } ?: "null")
         append(",\"queued\":").append(sessionsToJson(s.queued))
         append(",\"running\":").append(sessionsToJson(s.running))
@@ -303,6 +304,7 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     fun setNativeTarget(nativeTarget: Int) =
         act { api.setConfig(nativeTarget = nativeTarget) }
     fun setEnabled(enabled: Boolean) = act { api.setConfig(enabled = enabled) }
+    fun setDefaultModel(model: String) = act { api.setConfig(defaultModel = model) }
     fun park(id: String) = act { api.sessionAction(id, "park") }
     fun resume(id: String) = act { api.sessionAction(id, "resume") }
     fun cancel(id: String) = act { api.sessionAction(id, "cancel") }

@@ -27,6 +27,7 @@ class QueueStateTest {
       "target": 3,
       "native_target": 6,
       "enabled": true,
+      "default_model": "zai/glm-5.3-flash",
       "queued": [
         {"id": "s1", "title": "First task", "env": "host-c", "state": "queued",
          "parked": true, "position": 10, "branch": "t3/feat-a",
@@ -77,6 +78,7 @@ class QueueStateTest {
         assertEquals(3, s.target)
         assertEquals(6, s.nativeTarget)
         assertTrue(s.enabled)
+        assertEquals("zai/glm-5.3-flash", s.defaultModel)
         assertEquals("Tokens reset at Tue Nov 24, 9:00 AM CST", s.tokenReset)
         assertEquals(2, s.queued.size)
         assertEquals(1, s.running.size)

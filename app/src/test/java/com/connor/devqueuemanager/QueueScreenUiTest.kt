@@ -107,6 +107,7 @@ class QueueScreenUiTest {
         override fun move(id: String, direction: String) { calls.add("move:$id:$direction") }
         override fun reorder(order: List<String>) { calls.add("reorder:$order") }
         override fun setModel(id: String, model: String) { calls.add("model:$id:$model") }
+        override fun setDefaultModel(model: String) { calls.add("defaultModel:$model") }
         override fun startNow(id: String) { calls.add("start:$id") }
         override fun answer(id: String, answer: String) { calls.add("answer:$id:$answer") }
         override fun clearFailed(ids: List<String>) { calls.add("clearFailed:$ids") }

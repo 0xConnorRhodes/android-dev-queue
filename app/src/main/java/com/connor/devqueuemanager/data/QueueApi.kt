@@ -43,11 +43,12 @@ class QueueApi(
     fun getState(): QueueState = QueueState.parse(call("api/state"))
 
     fun setConfig(target: Int? = null, nativeTarget: Int? = null,
-                  enabled: Boolean? = null) {
+                  enabled: Boolean? = null, defaultModel: String? = null) {
         val body = JSONObject()
         if (target != null) body.put("target", target)
         if (nativeTarget != null) body.put("native_target", nativeTarget)
         if (enabled != null) body.put("enabled", enabled)
+        if (defaultModel != null) body.put("default_model", defaultModel)
         call("api/config", body)
     }
 

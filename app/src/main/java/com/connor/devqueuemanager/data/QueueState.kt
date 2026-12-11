@@ -180,6 +180,10 @@ data class QueueState(
     val finished: List<Session>,
     val reviewed: List<Session>,
     val tokenReset: String?, // "Tokens reset at ...", null when nothing waits
+    /** The queue config's default model (GET api/state's
+     *  default_model): the model a session enqueued with no model
+     *  gets. "" when an old cached state has none. */
+    val defaultModel: String = "",
 ) {
     fun allSessions(): List<Session> =
         queued + running + failed + finished + reviewed
@@ -201,6 +205,7 @@ data class QueueState(
                 finished = parseSessions(o.getJSONArray("finished")),
                 reviewed = parseSessions(o.getJSONArray("reviewed")),
                 tokenReset = o.optString("token_reset", "").takeIf { it.isNotEmpty() && it != "null" },
+                defaultModel = o.optString("default_model", ""),
             )
         }
 
