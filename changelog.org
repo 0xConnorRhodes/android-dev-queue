@@ -1,4 +1,4 @@
-* Default model dropdown in the queue controls
+* Default model dropdown in the queue controls (v45)
 
 <2026-12-10 Thu>
 
