@@ -27,6 +27,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.content.Intent
+import org.robolectric.Shadows
 import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.QueueState
@@ -62,6 +64,9 @@ private fun session(
     needsInputQuestion: String? = null,
     inputHistory: List<InputExchange> = emptyList(),
     engine: String = "pi",
+    backend: String? = null,
+    agentId: String? = null,
+    paseoUrl: String? = null,
 ) = Session(
     id = id, title = title, env = "host-c", state = "queued",
     parked = parked, resumeRequested = resumeRequested,
@@ -73,6 +78,7 @@ private fun session(
     needsInputAt = if (needsInputQuestion != null) "2026-12-02T12:30:00Z" else null,
     inputHistory = inputHistory,
     engine = engine,
+    backend = backend, agentId = agentId, paseoUrl = paseoUrl,
 )
 
 /** Rung 1: render the full screen under Robolectric and assert section
@@ -320,6 +326,84 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         assertTrue(exists(reason))
         assertTrue(exists("thread t-x1"))
+    }
+
+    @Test
+    fun paseoFailedShowsAgentLineInsteadOfThread() {
+        val reason = "session run failed: paseo agent crashed during setup"
+        setContent(QueueUiState.Ready(state(
+            failed = listOf(session("px1", "Paseo broke", section = "failed",
+                label = "failed", finishedAt = "2026-12-11T09:00:00Z",
+                failReason = reason, threadId = null,
+                backend = "paseo", agentId = "ag-77",
+                paseoUrl = "http://localhost:6767")),
+        )))
+        scrollTo("Failed")
+        rule.onNodeWithTag("section-header-Failed").performClick()
+        rule.waitForIdle()
+        scrollTo("Details")
+        rule.onNodeWithText("Details").performClick()
+        rule.waitForIdle()
+        // The paseo record identifies by agent id, labeled agent.
+        assertTrue(exists("agent ag-77"))
+        assertTrue(!exists("thread "))
+    }
+
+    @Test
+    fun backendBadgeAndOpenInPaseoAction() {
+        // Own setContent block (like systemBackFromDetailReturnsToList)
+        // so the test can capture the host activity and read the
+        // intent the Open in Paseo action starts.
+        val actions = RecordingActions()
+        recording = actions
+        var host: Activity? = null
+        rule.setContent {
+            host = LocalContext.current as Activity
+            QueueScreen(
+                ui = QueueUiState.Ready(state(
+                    running = listOf(
+                        session("ps1", "Paseo work", section = "running",
+                            backend = "paseo", agentId = "ag-1",
+                            paseoUrl = "http://localhost:6767"),
+                        session("t31", "T3 work", section = "running",
+                            backend = "t3", threadId = "t-1"),
+                    ))),
+                quota = QuotaUiState(), errors = MutableSharedFlow(),
+                actions = actions,
+                models = listOf(
+                    ModelOption("zai/glm-5.3-flash", "GLM-5.3-Flash", "pi")),
+            )
+        }
+        rule.waitForIdle()
+        scrollTo("Paseo work")
+        assertTrue(exists("Paseo"))
+        assertTrue(exists("Open in Paseo"))
+        scrollTo("T3 work")
+        assertTrue(exists("T3"))
+        // A t3 record gets no open action: one button total.
+        assertEquals(1, rule.onAllNodesWithText("Open in Paseo")
+            .fetchSemanticsNodes().size)
+        // Tapping it fires ACTION_VIEW on the record's paseo_url.
+        // No queue action is recorded: the action is read-only.
+        rule.onNodeWithText("Open in Paseo").performClick()
+        rule.waitForIdle()
+        val intent = Shadows.shadowOf(host).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent!!.action)
+        assertEquals("http://localhost:6767", intent.data.toString())
+        assertTrue(actions.calls.isEmpty())
+    }
+
+    @Test
+    fun t3BadgeShowsForAbsentBackendOnPiRecord() {
+        // A pi record with no backend field (old cached payload)
+        // still reads T3, per the server's absent-means-t3 default.
+        setContent(QueueUiState.Ready(state(
+            running = listOf(session("o1", "Old work", section = "running",
+                threadId = "t-o1")),
+        )))
+        scrollTo("Old work")
+        assertTrue(exists("T3"))
+        assertTrue(!exists("Open in Paseo"))
     }
 
     @Test

@@ -79,13 +79,26 @@ data class Session(
     val needsInputAt: String? = null,
     val inputHistory: List<InputExchange> = emptyList(),
     val escalatedAt: String? = null,
+    // Backend (the backend field): "t3"
+    // (default; absent means t3) or "paseo"; native records have
+    // none. The agent/workspace ids and the paseo host-daemon
+    // endpoint exist only on paseo records. All four stay null on
+    // payloads written before the fields existed.
+    val backend: String? = null,
+    val agentId: String? = null,
+    val workspaceId: String? = null,
+    val paseoUrl: String? = null,
 ) {
     val engineLabel: String get() = engineLabelFor(engine)
     val isNative: Boolean get() = engine == ENGINE_NATIVE
+    val backendLabel: String get() = backendLabelFor(engine, backend)
+    val isPaseo: Boolean get() = backend == BACKEND_PASEO
 }
 
 const val ENGINE_PI = "pi"
 const val ENGINE_NATIVE = "muse-native"
+const val BACKEND_T3 = "t3"
+const val BACKEND_PASEO = "paseo"
 
 /** Badge text for a record's engine; a missing engine means Pi.
  *  A Muse (native) record gets no engine badge at all: the Muse
@@ -93,6 +106,22 @@ const val ENGINE_NATIVE = "muse-native"
  *  this returns "" and badge rows skip it. */
 fun engineLabelFor(engine: String?): String =
     if (engine == ENGINE_NATIVE) "" else "Pi"
+
+/** Badge text for a record's backend, rendered next to the engine
+ *  badge: "Paseo" or "T3" (an absent backend on a pi record is a
+ *  pre-Phase-2 payload and counts as t3). A native (Muse) record
+ *  has no backend, so this returns "" and badge rows skip it. */
+fun backendLabelFor(engine: String?, backend: String?): String = when {
+    engine == ENGINE_NATIVE -> ""
+    backend == BACKEND_PASEO -> "Paseo"
+    else -> "T3"
+}
+
+/** The id line for a failed record's details: paseo records
+ *  identify by agent id (labeled agent, not thread); T3 and
+ *  native records keep the thread id line as before. */
+fun sessionIdLine(s: Session): String =
+    if (s.isPaseo) "agent ${s.agentId ?: ""}" else "thread ${s.threadId ?: ""}"
 
 // A record with no model field displays as the historical default.
 // This is a display default only, not a model list: the picker
@@ -116,6 +145,7 @@ fun modelLabelFor(model: String?): String = when (model) {
 fun badgesFor(s: Session): List<String> = buildList {
     if (s.external) add("external")
     if (s.engineLabel.isNotEmpty()) add(s.engineLabel)
+    if (s.backendLabel.isNotEmpty()) add(s.backendLabel)
     if (s.parked) add("Parked")
     if (s.displayLabel.isNotBlank() &&
         !(s.parked && s.displayLabel == "Parked")) add(s.displayLabel)
@@ -163,7 +193,11 @@ data class ModelOption(val model: String, val label: String, val provider: Strin
             return (0 until arr.length()).map { i ->
                 val m = arr.getJSONObject(i)
                 ModelOption(m.getString("model"), m.getString("label"),
-                            m.optString("provider", ""))
+                            // optString alone hands back the string
+                            // "null" for a JSON null on some org.json
+                            // builds; guard with isNull first.
+                            if (m.isNull("provider")) ""
+                            else m.optString("provider", ""))
             }
         }
     }
@@ -251,6 +285,10 @@ data class QueueState(
                     needsInputAt = needsInput?.let { optText(it, "at") },
                     inputHistory = parseInputHistory(s.optJSONArray("input_history")),
                     escalatedAt = optText(s, "escalated_at"),
+                    backend = optText(s, "backend"),
+                    agentId = optText(s, "agent_id"),
+                    workspaceId = optText(s, "workspace_id"),
+                    paseoUrl = optText(s, "paseo_url"),
                 )
             }
         }

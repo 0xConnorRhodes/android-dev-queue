@@ -3,7 +3,9 @@ package com.connor.devqueuemanager
 import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QueueState
 import com.connor.devqueuemanager.data.badgesFor
+import com.connor.devqueuemanager.data.backendLabelFor
 import com.connor.devqueuemanager.data.modelLabelFor
+import com.connor.devqueuemanager.data.sessionIdLine
 import com.connor.devqueuemanager.data.clearFailedSessions
 import com.connor.devqueuemanager.data.parseNativeTarget
 import com.connor.devqueuemanager.data.parseTarget
@@ -336,6 +338,12 @@ class QueueStateTest {
         assertEquals(0, n.runLog[0].rc)
         assertEquals("78 passed", n.runLog[0].outputTail)
         assertEquals("2026-12-02T13:00:00Z", n.escalatedAt)
+        // A native record has no backend, so none of the Phase 2
+        // backend fields parse.
+        assertNull(n.backend)
+        assertNull(n.agentId)
+        assertNull(n.workspaceId)
+        assertNull(n.paseoUrl)
         // A record with no engine field is a Pi session.
         val p = QueueState.parse(sample).queued[0]
         assertEquals("pi", p.engine)
@@ -377,6 +385,65 @@ class QueueStateTest {
     }
 
     @Test
+    fun backendFieldsParseAndBadge() {
+        val state = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [],
+          "running": [
+            {"id": "ps1", "title": "Paseo task", "env": "host-c",
+             "state": "running", "position": 0,
+             "display_section": "running", "display_label": "working",
+             "engine": "pi", "backend": "paseo",
+             "agent_id": "ag-42", "workspace_id": "ws-7",
+             "paseo_url": "http://localhost:6767",
+             "branch": "paseo/backend-badge"},
+            {"id": "t31", "title": "T3 task", "env": "host-c",
+             "state": "running", "position": 0,
+             "display_section": "running", "display_label": "working",
+             "engine": "pi", "backend": "t3", "thread_id": "t-9",
+             "branch": "t3/backend-badge"}],
+          "finished": [], "reviewed": [], "token_reset": null}""")
+        val paseo = state.running[0]
+        assertEquals("paseo", paseo.backend)
+        assertEquals("ag-42", paseo.agentId)
+        assertEquals("ws-7", paseo.workspaceId)
+        assertEquals("http://localhost:6767", paseo.paseoUrl)
+        assertTrue(paseo.isPaseo)
+        assertEquals("Paseo", paseo.backendLabel)
+        assertTrue(paseo.branch.startsWith("paseo/"))
+        // The id line labels the paseo agent id agent, not thread.
+        assertEquals("agent ag-42", sessionIdLine(paseo))
+        val t3 = state.running[1]
+        assertEquals("t3", t3.backend)
+        assertEquals("T3", t3.backendLabel)
+        assertTrue(!t3.isPaseo)
+        assertEquals("thread t-9", sessionIdLine(t3))
+    }
+
+    @Test
+    fun backendAbsentOrOldPayloadsStayT3AndParse() {
+        // The server treats an absent backend on a pi record as t3
+        // (the pre-Phase-2 default), so the badge still reads T3 and
+        // the thread line is unchanged. Every Phase 2 field is
+        // optional: an old cached payload without any of them parses
+        // clean and displays exactly as before.
+        val state = QueueState.parse("""{"target":3,"enabled":true,
+          "queued": [],
+          "running": [{"id": "old1", "title": "Old payload",
+            "env": "host-c", "state": "running", "position": 0,
+            "display_section": "running", "display_label": "working",
+            "engine": "pi", "thread_id": "t-old"}],
+          "finished": [], "reviewed": [], "token_reset": null}""")
+        val old = state.running.single()
+        assertNull(old.backend)
+        assertNull(old.agentId)
+        assertNull(old.workspaceId)
+        assertNull(old.paseoUrl)
+        assertEquals("T3", old.backendLabel)
+        assertTrue(!old.isPaseo)
+        assertEquals("thread t-old", sessionIdLine(old))
+    }
+
+    @Test
     fun badgeRowsPinEngineAndModelChips() {
         // A native (Muse) record's badges are exactly [Muse]:
         // no engine badge, just the model chip.
@@ -390,8 +457,11 @@ class QueueStateTest {
           "finished": [], "reviewed": [], "token_reset": null}""")
             .running.single()
         assertEquals(listOf("Muse"), badgesFor(native))
+        assertEquals("", backendLabelFor("muse-native", null))
         assertEquals("Muse", modelLabelFor("muse/muse-coding"))
-        // A Pi record keeps its Pi badge ahead of the model chip.
+        // A Pi record keeps its Pi badge ahead of the backend and
+        // model chips; the backend badge sits next to the engine
+        // badge ("t3" renders as T3).
         val pi = QueueState.parse("""{"target":3,"enabled":true,
           "queued": [{"id": "p1", "title": "Pi task",
             "env": "host-a", "state": "queued", "position": 0,
@@ -400,6 +470,9 @@ class QueueStateTest {
             "model_label": "GLM-5.4"}],
           "running": [], "finished": [], "reviewed": [],
           "token_reset": null}""").queued.single()
-        assertEquals(listOf("Pi", "GLM-5.4"), badgesFor(pi))
+        assertEquals(listOf("Pi", "T3", "GLM-5.4"), badgesFor(pi))
+        assertEquals("T3", backendLabelFor("pi", null))
+        assertEquals("T3", backendLabelFor("pi", "t3"))
+        assertEquals("Paseo", backendLabelFor("pi", "paseo"))
     }
 }

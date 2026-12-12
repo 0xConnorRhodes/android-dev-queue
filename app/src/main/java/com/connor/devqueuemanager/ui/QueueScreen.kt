@@ -3,6 +3,8 @@ package com.connor.devqueuemanager.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -90,6 +92,7 @@ import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.Session
 import com.connor.devqueuemanager.data.StatusLogEntry
 import com.connor.devqueuemanager.data.badgesFor
+import com.connor.devqueuemanager.data.sessionIdLine
 import com.connor.devqueuemanager.data.clockTime
 import com.connor.devqueuemanager.data.parseNativeTarget
 import com.connor.devqueuemanager.data.parseTarget
@@ -643,6 +646,19 @@ fun copySessionTitle(context: Context, title: String) {
     Toast.makeText(context, "Session name copied", Toast.LENGTH_SHORT).show()
 }
 
+/** Open a paseo record's host-daemon endpoint (ACTION_VIEW). Paseo
+ *  serves no per-agent web page, so the endpoint plus the visible
+ *  agent id is the deepest link that exists. A missing handler
+ *  (no browser on the device) surfaces raw, like every error. */
+fun openPaseo(context: Context, s: Session) {
+    val url = s.paseoUrl ?: return
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: Exception) {
+        Toast.makeText(context, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
+    }
+}
+
 /** The shared entry rendering: title + badges, the description block
  *  (meta line, plus the "completed" line for finished work), and the
  *  per-section action row. When [onOpenDetail] is set, tapping the
@@ -754,15 +770,21 @@ fun SessionCard(
                         Text(s.failReason, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                     }
                     Text(
-                        "thread ${s.threadId ?: ""}",
+                        sessionIdLine(s),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (actions != null) {
+            if (actions != null || (s.isPaseo && s.paseoUrl != null)) {
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    actions()
+                    if (s.isPaseo && s.paseoUrl != null) {
+                        TextButton(
+                            onClick = { openPaseo(context, s) },
+                            modifier = Modifier.testTag("open-paseo-${s.id}"),
+                        ) { Text("Open in Paseo") }
+                    }
+                    actions?.invoke(this)
                 }
             }
         }
@@ -955,6 +977,7 @@ fun SessionDetail(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     Column(
         modifier
             .verticalScroll(rememberScrollState())
@@ -966,6 +989,7 @@ fun SessionDetail(
         Text(s.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (s.engineLabel.isNotEmpty()) Badge(s.engineLabel)
+            if (s.backendLabel.isNotEmpty()) Badge(s.backendLabel)
             Badge(s.modelLabel)
             if (s.displayLabel.isNotBlank()) Badge(s.displayLabel)
             if (s.external) Badge("external")
@@ -1102,7 +1126,7 @@ fun SessionDetail(
             DetailSection("Failure")
             Text(s.failReason, fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.error)
-            Text("thread ${s.threadId ?: ""}", fontSize = 12.sp,
+            Text(sessionIdLine(s), fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
@@ -1154,6 +1178,12 @@ fun SessionDetail(
             }
             if (s.displaySection == "running") {
                 TextButton(onClick = { actions.park(s.id) }) { Text("Park") }
+            }
+            if (s.isPaseo && s.paseoUrl != null) {
+                TextButton(
+                    onClick = { openPaseo(context, s) },
+                    modifier = Modifier.testTag("open-paseo-${s.id}"),
+                ) { Text("Open in Paseo") }
             }
         }
         Spacer(Modifier.height(16.dp))
