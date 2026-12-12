@@ -104,7 +104,7 @@ e2e_wait_text "Muse" 10
 # failed section is still collapsed here, so the detail-open tap on
 # the meta line hits the running card's block unambiguously).
 e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 12
-e2e_tap_text "paseo/backend-e2e"
+e2e_tap_text_substring "paseo/backend-e2e"
 e2e_wait_text "Open in Paseo" 10
 e2e_tap_text "Park"
 e2e_wait_text "Parked" 10
