@@ -138,7 +138,10 @@ e2e_wait_text "E2E Failed Paseo Probe $RUN_ID" 20
 # dump carries until Details is expanded.
 e2e_wait_text "session run failed: paseo agent exited 3" 30
 e2e_tap_text "Details"
-e2e_scroll_to_text "$REASON" 15
+# The expanded details block (full reason + agent line) extends the
+# card downward; its action row is the deepest content, so scroll to
+# it to pull the whole block on screen.
+e2e_scroll_to_text "Open in Paseo" 20
 e2e_wait_text "$REASON" 30
 e2e_wait_text "agent ag-x1-$RUN_ID" 20
 if e2e_text_on_screen "thread"; then
