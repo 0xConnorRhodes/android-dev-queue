@@ -116,9 +116,10 @@ e2e_wait_text "Open in Paseo" 20
 e2e_tap_text "Park"
 e2e_wait_text "Parked" 20
 e2e_tap_text "Back"
-e2e_wait_text "Dev session queue" 20
-# The parked probe lands in Queued with its hold actions intact.
-e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 15
+# The list restores its pre-detail scroll position, so the heading
+# may sit above the viewport; the parked card is the target. (If Back
+# failed, the detail has no Resume action and this fails loudly.)
+e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 20
 e2e_wait_text "Resume" 20
 e2e_screenshot 03-paseo-parked-unfolded
 e2e_assert_status_bar_legible "$E2E_OUT/03-paseo-parked-unfolded.png" paseo-parked-unfolded
