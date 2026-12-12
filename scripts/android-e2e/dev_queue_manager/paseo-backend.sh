@@ -130,8 +130,10 @@ e2e_assert_status_bar_legible "$E2E_OUT/03-paseo-parked-unfolded.png" paseo-park
 e2e_scroll_to_text "Failed" 15
 e2e_assert_text "Failed"
 e2e_tap_text "Failed"
+# Expanding may leave the header at the viewport bottom: the card
+# composes below the fold, so scroll straight to its failed-at line.
+e2e_scroll_to_text "failed 2026-12-11T07:00:00Z" 20
 e2e_wait_text "E2E Failed Paseo Probe $RUN_ID" 20
-e2e_scroll_to_text "failed 2026-12-11T07:00:00Z" 15
 # The row truncates the reason (maxLines=1); the prefix is what the
 # dump carries until Details is expanded.
 e2e_wait_text "session run failed: paseo agent exited 3" 30
