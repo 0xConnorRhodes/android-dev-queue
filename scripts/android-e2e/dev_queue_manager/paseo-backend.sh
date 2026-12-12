@@ -14,6 +14,11 @@
 #   - actions still work off the record unchanged (Park from the detail)
 #   - screenshots + status-bar legibility in the unfolded posture, then
 #     the same asserts in the FOLDED posture on fold AVDs (guarded)
+#
+# Scroll targets are the DEEPEST node each leg asserts: a LazyColumn item
+# only contributes semantics for its laid-out (on-screen) portion, so a
+# card scrolled in by its title alone leaves its badge/action rows out of
+# the dump and every wait below the title starves (this bit three runs).
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 
@@ -79,14 +84,16 @@ DQ_LAUNCH
 
 # --- Unfolded posture (a fold AVD boots unfolded) -----------------------------
 # Queued T3 record: T3 badge and the branch exactly as delivered
-# (t3/<slug>, the app adds no prefix of its own).
-e2e_scroll_to_text "E2E T3 Probe $RUN_ID" 12
+# (t3/<slug>, the app adds no prefix of its own). The meta line is
+# the deepest node asserted, so scroll to it.
+e2e_scroll_to_text "host-c · t3/backend-e2e" 15
 e2e_wait_text "T3" 10
 e2e_wait_text "t3/backend-e2e" 10
 
 # Running paseo record: Paseo badge next to the engine badge, the
-# paseo/ branch as delivered, and the Open in Paseo action.
-e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 12
+# paseo/ branch as delivered, and the Open in Paseo action, the
+# action row is the card's deepest content, so scroll to it.
+e2e_scroll_to_text "Open in Paseo" 15
 e2e_wait_text "Paseo" 10
 e2e_wait_text "paseo/backend-e2e" 10
 e2e_wait_text "Open in Paseo" 10
@@ -96,36 +103,40 @@ e2e_assert_status_bar_legible "$E2E_OUT/01-paseo-badge-unfolded.png" paseo-badge
 
 # Running native record: Muse chip only, no backend badge to add
 # (positive check; badge absence is pinned by the Robolectric tests).
-e2e_scroll_to_text "E2E Native Probe $RUN_ID" 12
+e2e_scroll_to_text "host-a · native/e2e" 15
 e2e_wait_text "Muse" 10
 
 # Detail of the paseo running record: Open in Paseo is offered there
 # too, and Park still works off the record exactly as before (the
 # failed section is still collapsed here, so the detail-open tap on
 # the meta line hits the running card's block unambiguously).
-e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 12
+e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 15
 e2e_tap_text_substring "paseo/backend-e2e"
-e2e_wait_text "Open in Paseo" 10
+e2e_wait_text "Open in Paseo" 20
 e2e_tap_text "Park"
-e2e_wait_text "Parked" 10
+e2e_wait_text "Parked" 20
 e2e_tap_text "Back"
-e2e_wait_text "Dev session queue" 10
+e2e_wait_text "Dev session queue" 20
 # The parked probe lands in Queued with its hold actions intact.
-e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 12
-e2e_wait_text "Resume" 10
+e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 15
+e2e_wait_text "Resume" 20
 e2e_screenshot 03-paseo-parked-unfolded
 e2e_assert_status_bar_legible "$E2E_OUT/03-paseo-parked-unfolded.png" paseo-parked-unfolded
 
 # Failed paseo record: details identify by agent id, labeled agent.
-e2e_scroll_to_text "Failed" 12
+# Scroll to the failed-at line (the deepest content of the collapsed
+# card worth naming), expand, then scroll the revealed details block
+# fully on screen before asserting its agent line.
+e2e_scroll_to_text "Failed" 15
 e2e_assert_text "Failed"
 e2e_tap_text "Failed"
 e2e_wait_text "E2E Failed Paseo Probe $RUN_ID" 20
-e2e_scroll_to_text "E2E Failed Paseo Probe $RUN_ID" 12
+e2e_scroll_to_text "failed 2026-12-11T07:00:00Z" 15
 # The row truncates the reason (maxLines=1); the prefix is what the
 # dump carries until Details is expanded.
 e2e_wait_text "session run failed: paseo agent exited 3" 30
 e2e_tap_text "Details"
+e2e_scroll_to_text "$REASON" 15
 e2e_wait_text "$REASON" 30
 e2e_wait_text "agent ag-x1-$RUN_ID" 20
 if e2e_text_on_screen "thread"; then
@@ -144,12 +155,12 @@ if [ -n "$STATE" ] && [ "${FOLD_DISPLAYS:-0}" -ge 2 ]; then
     adb_e emu fold; sleep 5
     adb_e shell am force-stop "$PKG"
     DQ_LAUNCH
-    e2e_scroll_to_text "E2E T3 Probe $RUN_ID" 12
-    e2e_wait_text "T3" 10
-    e2e_scroll_to_text "E2E Paseo Probe $RUN_ID" 12
-    e2e_wait_text "Paseo" 10
-    e2e_wait_text "Open in Paseo" 10
-    e2e_wait_text "paseo/backend-e2e" 10
+    e2e_scroll_to_text "host-c · t3/backend-e2e" 15
+    e2e_wait_text "T3" 15
+    e2e_scroll_to_text "Open in Paseo" 15
+    e2e_wait_text "Paseo" 15
+    e2e_wait_text "Open in Paseo" 15
+    e2e_wait_text "paseo/backend-e2e" 15
     e2e_screenshot_matching_display 04-paseo-badge-folded
     e2e_assert_status_bar_legible "$E2E_OUT/04-paseo-badge-folded.png" paseo-badge-folded
     adb_e emu unfold; sleep 4
