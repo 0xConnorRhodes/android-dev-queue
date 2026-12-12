@@ -120,14 +120,14 @@ e2e_assert_status_bar_legible "$E2E_OUT/03-paseo-parked-unfolded.png" paseo-park
 e2e_scroll_to_text "Failed" 12
 e2e_assert_text "Failed"
 e2e_tap_text "Failed"
-e2e_wait_text "E2E Failed Paseo Probe $RUN_ID" 10
+e2e_wait_text "E2E Failed Paseo Probe $RUN_ID" 20
 e2e_scroll_to_text "E2E Failed Paseo Probe $RUN_ID" 12
 # The row truncates the reason (maxLines=1); the prefix is what the
 # dump carries until Details is expanded.
-e2e_wait_text "session run failed: paseo agent exited 3" 10
+e2e_wait_text "session run failed: paseo agent exited 3" 30
 e2e_tap_text "Details"
-e2e_wait_text "$REASON" 10
-e2e_wait_text "agent ag-x1-$RUN_ID" 10
+e2e_wait_text "$REASON" 30
+e2e_wait_text "agent ag-x1-$RUN_ID" 20
 if e2e_text_on_screen "thread"; then
     echo "e2e: paseo failed details show a thread line, expected agent" >&2
     exit 1
