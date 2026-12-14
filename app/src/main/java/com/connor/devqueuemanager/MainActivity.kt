@@ -61,6 +61,8 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     val vm: QueueViewModel = viewModel()
+                    val app = QueueApp.get(application)
+                    val settings = app.settingsStore.settings.collectAsStateWithLifecycle().value
                     QueueScreen(
                         ui = vm.ui.collectAsStateWithLifecycle().value,
                         quota = vm.quota.collectAsStateWithLifecycle().value,
@@ -69,6 +71,8 @@ class MainActivity : ComponentActivity() {
                         actions = vm,
                         openSessionId = vm.pendingDetail.collectAsStateWithLifecycle().value,
                         onOpenSessionConsumed = vm::clearPendingDetail,
+                        settings = settings,
+                        onSaveSettings = { app.repo.saveSettings(it) },
                     )
                 }
             }

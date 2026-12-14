@@ -1,13 +1,16 @@
 package com.connor.devqueuemanager
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.connor.devqueuemanager.data.QueueRepository
+import com.connor.devqueuemanager.data.SettingsStore
 
 class QueueApp : Application() {
-    val repo: QueueRepository by lazy { QueueRepository(this) }
+    val settingsStore: SettingsStore by lazy { SettingsStore(this) }
+    val repo: QueueRepository by lazy { QueueRepository(this, settingsStore) }
 
     companion object {
         /** True while any activity is started. The queue watcher
@@ -15,7 +18,7 @@ class QueueApp : Application() {
          *  on screen. */
         @Volatile var inForeground: Boolean = false
 
-        fun get(app: Application): QueueApp = app as QueueApp
+        fun get(context: Context): QueueApp = context.applicationContext as QueueApp
     }
 
     override fun onCreate() {

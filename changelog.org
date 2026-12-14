@@ -1,3 +1,20 @@
+* Server settings entered in the app: URL, viewer key, and quota key
+
+<2026-12-14 Mon>
+
+Nothing is baked into the build anymore. The queue server URL and
+viewer key, and the Z.ai quota key for the gauge, are entered in a new
+Settings screen (the gear in the pinned token bar) and stored
+app-private, so they survive app updates. A fresh install starts on a
+setup card that explains the three values and opens the form; the app
+sends no requests until both queue values are set, and the quota gauge
+stays hidden without its key. Saving refetches the queue and the quota
+immediately with the new values. The e2e suite gained a settings
+scenario (setup card with no fetch, wrong-key raw 401, corrected
+values load, gauge off without a key) and every other scenario now
+configures the app through the same settings file a real user's
+entries produce.
+
 * Backend badge, agent id, and Open in Paseo on session cards (v48)
 
 <2026-12-11 Fri>

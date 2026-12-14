@@ -1,21 +1,21 @@
 package com.connor.devqueuemanager.data
 
-import com.connor.devqueuemanager.BuildConfig
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /** GLM/Z.ai coding-plan quota monitor. Undocumented endpoint, so use is
  *  sparse by design: exactly one call per refresh trigger (cold launch,
- *  foregrounding, manual Refresh), never a polling timer.
+ *  foregrounding, manual Refresh), never a polling timer. Key and
+ *  endpoint URL come from the user-entered settings (SettingsStore).
  *
  *  Auth is the RAW API key in the Authorization header, NOT "Bearer <key>"
- * , that is the placement registered for this account. Redirects are
+ *  , that is the placement the endpoint expects. Redirects are
  *  disabled: an HTML login redirect must surface as an error, not be
  *  silently followed with the key attached. */
 class QuotaApi(
-    private val key: String = BuildConfig.ZAI_API_KEY,
-    private val url: String = BuildConfig.ZAI_QUOTA_URL,
+    private val key: String,
+    private val url: String,
 ) {
     private val client = OkHttpClient.Builder()
         .followRedirects(false)

@@ -49,8 +49,9 @@ class QueuePushService : PushService() {
         Log.i(TAG, "UnifiedPush unregistered")
         saveEndpoint(this, null)
         val id = deviceId(this)
+        val app = QueueApp.get(applicationContext)
         scope.launch {
-            runCatching { QueueApi().unregisterPush(id) }
+            runCatching { app.repo.queueApi().unregisterPush(id) }
         }
     }
 
@@ -87,7 +88,7 @@ class QueuePushService : PushService() {
             val endpoint = savedEndpoint(context) ?: return
             val id = deviceId(context)
             CoroutineScope(Dispatchers.IO).launch {
-                runCatching { QueueApi().registerPush(id, endpoint) }
+                runCatching { QueueApp.get(context).repo.queueApi().registerPush(id, endpoint) }
                     .onFailure {
                         Log.w(TAG, "push register ship failed: ${it.message}")
                     }

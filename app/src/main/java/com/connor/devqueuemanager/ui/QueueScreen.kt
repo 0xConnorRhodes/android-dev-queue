@@ -82,6 +82,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,6 +98,8 @@ import com.connor.devqueuemanager.data.clockTime
 import com.connor.devqueuemanager.data.parseNativeTarget
 import com.connor.devqueuemanager.data.parseTarget
 import com.connor.devqueuemanager.data.relativeTime
+import com.connor.devqueuemanager.data.AppSettings
+import androidx.compose.material.icons.filled.Settings
 import com.connor.devqueuemanager.ui.theme.warnBg
 import com.connor.devqueuemanager.ui.theme.warnBorder
 import com.connor.devqueuemanager.ui.theme.warnText
@@ -133,12 +136,16 @@ fun QueueScreen(
     models: List<ModelOption> = emptyList(),
     openSessionId: String? = null,
     onOpenSessionConsumed: () -> Unit = {},
+    settings: AppSettings = AppSettings(queueBaseUrl = "https://queue.example.com", queueApiKey = "key"),
+    onSaveSettings: (AppSettings) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     // The session whose detail is open (card tap or a notification
     // tap delivered through openSessionId). Saveable so a fold or
     // theme recreation keeps the detail open.
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The settings form is a content swap like the detail view.
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     // Hoisted out of QueueList: QueueList leaves composition while
     // a detail is open, so a list state remembered there would
     // reset the scroll position on the way back. Remembered here
@@ -169,11 +176,30 @@ fun QueueScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
         // Slim pinned bar: the GLM token readout is the one always-visible
-        // element (above the spinner/failure message too). Everything else
-        // in the header, reset banner and controls, lives inside the
-        // scrolling list and scrolls away with the content.
-        GlmTokenBar(quota)
-        when (val s = ui) {
+        // element (above the spinner/failure message too), with the
+        // settings entry beside it. Everything else in the header, reset
+        // banner and controls, lives inside the scrolling list and scrolls
+        // away with the content.
+        GlmTokenBar(quota, onOpenSettings = { showSettings = true })
+        if (showSettings) {
+            BackHandler(enabled = true) { showSettings = false }
+            SettingsScreen(
+                settings,
+                onSave = {
+                    showSettings = false
+                    onSaveSettings(it)
+                },
+                onBack = { showSettings = false },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        } else if (!settings.queueConfigured) {
+            // No server configured: the setup card replaces the whole
+            // list until the settings carry a URL and a viewer key.
+            SetupCard(
+                onOpenSettings = { showSettings = true },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        } else when (val s = ui) {
             is QueueUiState.Loading ->
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -235,37 +261,71 @@ fun QueueScreen(
  *  the last cached figure stays on screen. Deliberately thin, it stays
  *  pinned above the scrolling list in every state. */
 @Composable
-private fun GlmTokenBar(quota: QuotaUiState) {
+private fun GlmTokenBar(quota: QuotaUiState, onOpenSettings: () -> Unit = {}) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(8.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            if (quota.used != null) {
-                Text(
-                    "GLM tokens: ${quota.used}% used",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            } else {
-                Text(
-                    "GLM tokens: -",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                if (quota.used != null) {
+                    Text(
+                        "GLM tokens: ${quota.used}% used",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                } else {
+                    Text(
+                        "GLM tokens: -",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (quota.used != null && quota.used >= 100 && quota.resetText != null) {
+                    Text(quota.resetText, fontSize = 12.sp, lineHeight = 15.sp)
+                }
+                quota.error?.let { err ->
+                    Text(
+                        err,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                    )
+                }
+            }
+            IconButton(onClick = onOpenSettings, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = "Settings",
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            if (quota.used != null && quota.used >= 100 && quota.resetText != null) {
-                Text(quota.resetText, fontSize = 12.sp, lineHeight = 15.sp)
-            }
-            quota.error?.let { err ->
-                Text(
-                    err,
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 12.sp,
-                    lineHeight = 15.sp,
-                )
+        }
+    }
+}
+
+/** The whole-screen card shown before any server is configured: no
+ *  queue fetch runs, the settings form is the only way forward. */
+@Composable
+private fun SetupCard(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("No queue server configured", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Enter the queue server URL and viewer key in Settings " +
+                    "to load the queue. The values are stored app-private " +
+                    "and survive app updates.",
+                textAlign = TextAlign.Center,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onOpenSettings) {
+                Text("Open Settings")
             }
         }
     }

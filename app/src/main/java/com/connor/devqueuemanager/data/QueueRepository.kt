@@ -48,15 +48,45 @@ data class QuotaUiState(
  *
  *  The GLM quota rides the same triggers as the queue state (cold launch
  *  + foregrounding + manual Refresh), one call per trigger, never a
- *  timer, and its cache/failure handling is independent of the queue's. */
-class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) {
+ *  timer, and its cache/failure handling is independent of the queue's.
+ *
+ *  The server URL, viewer key, and quota key come from [SettingsStore]
+ *  (user-entered, app-private); the API clients are built per fetch
+ *  from the current settings, so a settings save takes effect on the
+ *  next trigger with no restart. */
+class QueueRepository(
+    context: Context,
+    private val settingsStore: SettingsStore,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refreshMutex = Mutex()
     private val quotaMutex = Mutex()
     private val cacheDir = File(context.filesDir, "cache")
     private val cacheFile = File(cacheDir, "state.json")
     private val quotaCacheFile = File(cacheDir, "quota.json")
-    private val quotaApi = QuotaApi()
+
+    /** The API client for the current settings. The queue URL is stored
+     *  without its trailing slash; the API paths are relative, so the
+     *  slash goes back on here. */
+    fun queueApi(): QueueApi {
+        val s = settingsStore.current()
+        return QueueApi(key = s.queueApiKey, baseUrl = s.queueBaseUrl + "/")
+    }
+
+    private fun quotaApi(): QuotaApi {
+        val s = settingsStore.current()
+        return QuotaApi(key = s.zaiApiKey, url = s.zaiQuotaUrl)
+    }
+
+    private fun queueConfigured(): Boolean = settingsStore.current().queueConfigured
+
+    private fun quotaConfigured(): Boolean = settingsStore.current().quotaConfigured
+
+    /** Persist new settings and refetch everything the new values gate. */
+    fun saveSettings(s: AppSettings) {
+        settingsStore.save(s)
+        refreshAll()
+    }
 
     // Cache loads run on the IO scope, never synchronously in the
     // constructor (cold-start gardening): the UI starts
@@ -132,9 +162,10 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     }
 
     fun fetchModels() {
+        if (!queueConfigured()) return
         scope.launch {
             try {
-                _models.value = api.getModels()
+                _models.value = queueApi().getModels()
             } catch (e: Exception) {
                 _errors.tryEmit(e.message ?: e.toString())
             }
@@ -142,12 +173,15 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     }
 
     /** GET api/state, persist + publish on success; on failure publish the
-     *  raw error and keep whatever content was on screen. */
+     *  raw error and keep whatever content was on screen. A no-op until
+     *  the settings carry a server URL and key (the setup card shows
+     *  instead, and no request is sent). */
     fun refresh() {
+        if (!queueConfigured()) return
         scope.launch {
             refreshMutex.withLock {
                 try {
-                    val state = api.getState()
+                    val state = queueApi().getState()
                     persist(state)
                     _ui.value = QueueUiState.Ready(state)
                 } catch (e: Exception) {
@@ -162,13 +196,15 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
     }
 
     /** One GET of the quota endpoint per trigger. On failure: raw error in
-     *  the token area, last cached figure kept, queue untouched. */
+     *  the token area, last cached figure kept, queue untouched. A no-op
+     *  until a quota key is set (the gauge hides). */
     fun fetchQuota() {
+        if (!quotaConfigured()) return
         scope.launch {
             quotaMutex.withLock {
                 val cached = _quota.value
                 try {
-                    val raw = quotaApi.getQuota()
+                    val raw = quotaApi().getQuota()
                     val q = GlmQuotaParser.parse(raw)
                     persistQuota(raw)
                     _quota.value = quotaUi(q)
@@ -288,6 +324,7 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
      *  (the web app calls load() after every action); failures surface raw
      *  through [errors]. */
     private fun act(then: () -> Unit) {
+        if (!queueConfigured()) return
         scope.launch {
             refreshMutex.withLock { // keep the action off a concurrent refresh's heel
                 try {
@@ -300,32 +337,33 @@ class QueueRepository(context: Context, private val api: QueueApi = QueueApi()) 
         }
     }
 
-    fun setTarget(target: Int) = act { api.setConfig(target = target) }
+    fun setTarget(target: Int) = act { queueApi().setConfig(target = target) }
     fun setNativeTarget(nativeTarget: Int) =
-        act { api.setConfig(nativeTarget = nativeTarget) }
-    fun setEnabled(enabled: Boolean) = act { api.setConfig(enabled = enabled) }
-    fun setDefaultModel(model: String) = act { api.setConfig(defaultModel = model) }
-    fun park(id: String) = act { api.sessionAction(id, "park") }
-    fun resume(id: String) = act { api.sessionAction(id, "resume") }
-    fun cancel(id: String) = act { api.sessionAction(id, "cancel") }
+        act { queueApi().setConfig(nativeTarget = nativeTarget) }
+    fun setEnabled(enabled: Boolean) = act { queueApi().setConfig(enabled = enabled) }
+    fun setDefaultModel(model: String) = act { queueApi().setConfig(defaultModel = model) }
+    fun park(id: String) = act { queueApi().sessionAction(id, "park") }
+    fun resume(id: String) = act { queueApi().sessionAction(id, "resume") }
+    fun cancel(id: String) = act { queueApi().sessionAction(id, "cancel") }
     /** Bulk clear of the Failed group: loop the per-record close
      *  (no bulk endpoint), continue past failures with each raw
      *  error emitted, then refresh once at the end. */
     fun clearFailed(ids: List<String>) {
+        if (!queueConfigured()) return
         scope.launch {
             refreshMutex.withLock {
                 clearFailedSessions(ids,
-                    close = { api.sessionAction(it, "close") },
+                    close = { queueApi().sessionAction(it, "close") },
                     onError = { _errors.tryEmit(it) })
             }
             refresh()
         }
     }
-    fun review(id: String) = act { api.sessionAction(id, "review") }
-    fun unreview(id: String) = act { api.sessionAction(id, "unreview") }
-    fun setModel(id: String, model: String) = act { api.setModel(id, model) }
-    fun startNow(id: String) = act { api.sessionAction(id, "start") }
-    fun answer(id: String, answer: String) = act { api.answer(id, answer) }
-    fun move(id: String, direction: String) = act { api.move(id, direction) }
-    fun reorder(order: List<String>) = act { api.reorder(order) }
+    fun review(id: String) = act { queueApi().sessionAction(id, "review") }
+    fun unreview(id: String) = act { queueApi().sessionAction(id, "unreview") }
+    fun setModel(id: String, model: String) = act { queueApi().setModel(id, model) }
+    fun startNow(id: String) = act { queueApi().sessionAction(id, "start") }
+    fun answer(id: String, answer: String) = act { queueApi().answer(id, answer) }
+    fun move(id: String, direction: String) = act { queueApi().move(id, direction) }
+    fun reorder(order: List<String>) = act { queueApi().reorder(order) }
 }

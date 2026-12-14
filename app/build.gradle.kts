@@ -6,20 +6,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Version is read from version.properties (gitignored, bumped by
-// the release script) so release bumps don't dirty the tracked
-// build.gradle.kts. See configs/agents/skills/android-build-files.
+// Version is read from version.properties (gitignored, bumped by the
+// release script) so release bumps don't dirty the tracked
+// build.gradle.kts.
 val versionProps = Properties().apply {
     val f = rootProject.file("version.properties")
     if (f.isFile) f.inputStream().use { load(it) }
 }
-
-
-apply(from = rootProject.file("../the private build's secrets wiring"))
-
-fun buildSecret(property: String, extract: String): String =
-    (extra["buildSecretLiteral"] as groovy.lang.Closure<*>).call(property, extract) as String
-
 
 android {
     namespace = "com.connor.devqueuemanager"
@@ -34,51 +27,16 @@ android {
         versionName = versionProps.getProperty("versionName") ?: "1.0"
         vectorDrawables { useSupportLibrary = true }
 
-        // Dev session queue API (the queue server).
-        // Client of the same backend the web page uses; never talks to
-        // the database directly and never launches/stops sessions (the daemon
-        // does). The viewer key is user-entered in the app's settings and
-        // kept out of the repo.
-        buildConfigField(
-            "String",
-            "DEV_QUEUE_API_KEY",
-            buildSecret("devQueueViewerKey", """["queue"]["viewerKey"]""")
-        )
+        // No secrets and no personal hosts here: the queue server URL,
+        // the viewer key, and the Z.ai quota key are entered in the
+        // app's Settings screen and stored app-private
+        // (SettingsStore), so they survive app updates. A fresh build
+        // from this repo starts on the setup card.
 
-        // GLM/Z.ai coding-plan quota (the public quota-monitor endpoint).
-        // The key is user-entered in the app's settings and kept out of
-        // the repo. Sent RAW in
-        // the Authorization header, not Bearer.
-        buildConfigField(
-            "String",
-            "ZAI_API_KEY",
-            buildSecret("zaiQuotaKey", """["build"]["quotaKey"]""")
-        )
-
-        // E2E builds (the e2e runner always passes -Papp.e2e=true)
-        // point BOTH backends at the scenario's local test doubles on the
-        // host loopback alias instead of the live APIs, so write tests never
-        // touch the user's real queue and the undocumented quota endpoint is
-        // never hammered. Cleartext to 10.0.2.2 only is allowed for every
-        // build via network_security_config.xml (harmless off-emulator).
-        val e2e = providers.gradleProperty("app.e2e").orNull == "true"
-        buildConfigField(
-            "String",
-            "DEV_QUEUE_BASE_URL",
-            if (e2e) "\"http://10.0.2.2:8791/dev-queue/\""
-            else "\"https://queue.example.com/\""
-        )
-        buildConfigField(
-            "String",
-            "ZAI_QUOTA_URL",
-            if (e2e) "\"http://10.0.2.2:8791/api/monitor/usage/quota/limit\""
-            else "\"https://api.z.ai/api/monitor/usage/quota/limit\""
-        )
-
-        // Content hash of the app source, passed by scripts/android-release as
-        // -Papp.sourceHash. Baked into the APK so the release script can verify
-        // the built APK matches the source it was invoked against. Defaults to
-        // "dev" for normal local builds.
+        // Content hash of the app source, passed by the release script
+        // as -Papp.sourceHash. Baked into the APK so the release script
+        // can verify the built APK matches the source it was invoked
+        // against. Defaults to "dev" for normal local builds.
         buildConfigField(
             "String",
             "SOURCE_HASH",
@@ -132,8 +90,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // Rung 1 self-verification: Compose UI tests under Robolectric
-    // (existence asserts only, see the clock Robolectric learning).
+    // Self-verification: Compose UI tests under Robolectric
+    // (existence asserts only; JVM-runnable, no device needed).
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.14.1")

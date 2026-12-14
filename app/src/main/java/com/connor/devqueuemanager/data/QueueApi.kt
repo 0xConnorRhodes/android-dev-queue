@@ -29,10 +29,12 @@ class ApiException(val code: Int, val body: String) : Exception(rawText(code, bo
 
 /** Client of the dev session queue Flask API (the exact routes the web
  *  page calls). Never talks to the database directly and never launches or
- *  stops sessions, the daemon is the only actor that does. */
+ *  stops sessions, the daemon is the only actor that does. The base URL
+ *  and viewer key come from the user-entered settings (SettingsStore);
+ *  the URL must end with '/'. */
 class QueueApi(
-    private val key: String = BuildConfig.DEV_QUEUE_API_KEY,
-    private val baseUrl: String = BuildConfig.DEV_QUEUE_BASE_URL,
+    private val key: String,
+    private val baseUrl: String,
 ) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
