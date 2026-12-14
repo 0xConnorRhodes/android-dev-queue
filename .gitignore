@@ -2,14 +2,18 @@
 build/
 app/build/
 .gradle/
+.kotlin/
 captures/
 
-# Local config
+# Machine-local + never tracked (audited by the push gate)
 local.properties
-
-# Version (bumped per release by the release script; gitignored so
-# release bumps don't dirty the tree)
 version.properties
+learnings/
+signing/
+.env
+.env.*
+*.jks
+*.keystore
 
 # IDE
 .idea/
@@ -20,10 +24,3 @@ version.properties
 # OS
 .DS_Store
 Thumbs.db
-
-# Keystore (don't ship signing keys)
-*.jks
-*.keystore
-
-# Kotlin/Native & compiler local outputs
-.kotlin/

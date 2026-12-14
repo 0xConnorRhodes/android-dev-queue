@@ -1,114 +1,98 @@
 # Dev Queue Manager
 
-Native Android client for the user's T3 dev session queue, the same backend
-the web page at
-`https://queue.example.com/` uses
-(the queue server, the queue database).
-The app is a client only: it never talks to the database directly and never
-launches or stops a session, the queue daemon (the queue daemon) stays
-the only actor that launches or stops anything.
+A native Android client for a dev session queue server: watch the
+queue, drive its controls from a phone, and get session-event
+notifications. The app talks to the queue's HTTP API (the same API its
+web page uses); it never touches the database and never launches or
+stops a session, the queue daemon is the only actor that does.
 
-## What it shows
+## What it does
 
-- GLM token status in a slim pinned bar at the very top (always visible):
-  "GLM tokens: N% used" (the API's percentage_used, never inverted) for
-  the 5-hour coding-plan
-  window (from Z.ai's undocumented quota monitor, fetched once per refresh
-  trigger, never a timer). At 100% used it also shows the reset time in
-  America/Chicago, the web app's format. Quota failures show raw in the
-  token area only, keep the last cached figure, and never blank the queue.
-  The key is user-entered in the app's settings, sent RAW in the Authorization header
-  (not Bearer); redirects disabled. Only the slim token bar is pinned -
-  the rest of the header (reset banner, target/daemon controls) scrolls
-  away with the content and returns at the top.
-- Token reset banner when any running session is waiting for the reset.
-- Target active sessions (0..10) with Set, daemon enabled/disabled with a
-  toggle, manual Refresh.
-- Queued section in queue order: pause/resume, move up/down, drag-to-reorder
-  (long-press; posts the full new order to api/reorder), cancel. Paused
-  entries are dimmed.
-- Running sessions (informational, the daemon owns them).
-- Failed sessions, above Finished: "failed <ts>", the fail reason
-  truncated in the row, a Park button, and a Details toggle that
-  shows the full fail reason and the thread id. A failed record
-  stays here until it is closed or retried (both close the record,
-  which then shows as a finished round); nothing auto-hides it.
-  Long-pressing the Failed header opens a confirmation dialog to
-  clear the whole group: confirming loops the per-record close
-  route (POST /api/sessions/<id>/close) over every failed record;
-  each closes with settle semantics (the daemon settles and
-  archives its thread on its next poll), so the records leave the
-  list at once. A failed close does not stop the rest and its raw
-  error shows in the snackbar; cancelling changes nothing.
-- Finished sessions with "completed <ts>" + Mark reviewed.
-- Reviewed section, dimmed, with a count in the header; hidden when
-  empty; Unreview per entry.
-- Every section heading (Queued, Running, Failed, Finished, Reviewed) folds
-  and unfolds its section with one tap on the heading itself. The
-  heading stays visible while folded, with its count, and its chevron
-  points down when open and sideways when folded. Queued, Running
-  and Finished start expanded on a cold start; Failed and Reviewed
-  start collapsed. Fold state is kept while the process lives
-  (leaving and returning to the screen keeps it) and is never
-  persisted to storage. Folding is display only.
+- **Queue view, cache-first.** The last successful `GET api/state`
+  response is persisted and rendered before the network answers, so
+  the queue is visible instantly on cold start. State refreshes on
+  every foregrounding, on manual Refresh, and after every action;
+  there is no polling timer. Raw API and network errors surface
+  unchanged in a snackbar, and a failed refresh keeps the cached
+  content on screen.
+- **Queue controls.** Park, resume, cancel, review/unreview, move
+  up/down, long-press drag-to-reorder (posts the full new order to
+  `api/reorder`), per-session model set, manual Start now, needs-input
+  questions with answers, failed-record close, and bulk clear of the
+  Failed group from its header.
+- **Queue config.** Target (max active sessions), native concurrency
+  target, daemon enabled/disabled toggle, and the default model, all
+  set through `api/config` and rendered from the read-back value.
+- **Session detail.** Full record view: badges, branch as delivered,
+  scopes, brief, needs-input exchange with its history, latest
+  activity feed, review log, and run log.
+- **Session-event notifications** over UnifiedPush: the app registers
+  its endpoint with the queue API (`api/push/register`) and the server
+  pushes session events to it through any UnifiedPush distributor
+  (ntfy is the common one). No foreground service and no persistent
+  notification. Notification taps deep-link to that session's detail.
+- **GLM coding-plan quota gauge** (optional). A slim pinned bar with
+  the 5-hour window's used percentage from Z.ai's quota monitor, plus
+  the reset time at 100% used. Fetched once per queue refresh trigger,
+  never a timer; failures stay in the token area and never blank the
+  queue. Hidden entirely until a quota key is set.
 
-Errors are surfaced raw (HTTP code + server `error` text, or the network
-exception message) in a snackbar, no friendly rewriting.
+The backend/engine/branch fields on session records render exactly as
+the server delivers them; the app adds no prefix of its own.
 
-## Theming
+## Setup
 
-Follows the system theme (dark when the system is dark, light when light).
-No in-app toggle, no persisted override. Status/nav bar icon appearance is
-switched with the theme (dark icons on light, light icons on dark) via a
-SideEffect so it survives fold/unfold recreation and theme flips, never
-SystemBarStyle.auto() alone (see the shared status-bar-icon-
-contrast-edge-to-edge.md).
+The app ships with nothing configured: no server, no keys, no hosts.
+On first launch it shows a setup card; open Settings (the gear in the
+top bar) and enter:
 
-## Behaviour
+| Setting | Required | What it is |
+|---|---|---|
+| Queue server URL | yes | Base URL of your dev session queue server, e.g. `https://queue.example.com` |
+| Viewer key | yes | The `x-api-key` value your server requires |
+| Z.ai API key | no | Enables the GLM quota gauge; sent raw in the Authorization header (not Bearer) |
+| Quota endpoint URL | no | Defaults to `https://api.z.ai/api/monitor/usage/quota/limit` |
 
-- **Cache-first launch**: the last successful GET api/state response is
-  persisted to private storage and rendered immediately on launch; the
-  fresh fetch replaces it. A cold start with no cache shows a loading
-  spinner, never a blank screen.
-- **Refresh on every foregrounding**: ProcessLifecycleOwner.onStart fires
-  on cold start AND on every warm foregrounding (launcher icon, Recents,
-  back from another app), one refresh path, no polling timer. Manual
-  Refresh and post-action reloads (every action reloads, like the web
-  page) are the other triggers. The GLM quota is fetched on exactly the
-  same triggers (launch, foregrounding, manual Refresh), once each; the
-  last successful quota response is cached alongside the queue state and
-  rendered before the network answers.
+Values are stored in app-private SharedPreferences and survive app
+updates. Cleartext HTTP is allowed only to `10.0.2.2` (the emulator's
+host alias, used by the e2e test doubles); a real server should be
+HTTPS.
 
-## Backend / auth
+## Server API surface used
 
-Base URL and the viewer key are baked at build time by
-The viewer key is user-entered in the app's settings and kept out of
-the repo. Every route is called with `x-api-key: <key>`. The API is exempt
-from the SSO layer on the public vhost (the reverse proxy
-`the reverse-proxy config`) because a native client has
-no browser session; the x-api-key check in app.py is the gate, and the HTML
-page itself stays behind SSO.
-
-## E2E builds
-
-`the e2e runner dev_queue_manager` passes `-Papp.e2e=true`, which
-points BOTH backends at local test doubles on the emulator host (the queue
-API under `/dev-queue/` and the quota monitor under
-`/api/monitor/usage/quota/limit` on the same
-`scripts/android-e2e/dev_queue_manager/backend.py`), write tests never
-touch the user's real queue and the undocumented quota endpoint is never
-hammered. The doubles require the configured synthetic keys, so a passing scenario
-proves what the app sends. Cleartext is pinned to 10.0.2.2 only
-(network_security_config.xml). Dark theme is covered by dedicated legs
-(`DQ_THEME dark` in smoke + write-actions; pooled AVDs boot pristine, so
-the scenario sets night mode every run).
+`GET api/state`, `GET api/models`, `POST api/config`, `POST
+api/reorder`, `POST api/sessions/<id>/{park,resume,cancel,review,
+unreview,close,start,move,model,answer}`, `POST api/push/register`,
+`POST api/push/unregister`. Every request carries `x-api-key`.
 
 ## Building
 
-Build with the release script, or the nix shell for a debug build. Unit tests
-(Robolectric UI tests need NATIVE graphics mode + LD_LIBRARY_PATH):
+```sh
+nix-shell --run './gradlew :app:assembleDebug'
+nix-shell --run './gradlew :app:testDebugUnitTest'
+```
+
+The shell pins JDK 17 and a composed Android SDK (platform 35,
+build-tools 35.0.0). Version numbers live in the gitignored
+`version.properties`, bumped by the release tooling; a fresh checkout
+builds as version 1. Unit tests are Robolectric (JVM, no device).
+
+## E2E
+
+`scripts/android-e2e/dev_queue_manager/` holds the scenario suite,
+run against local API doubles (`backend.py`, in-memory) so write
+tests never touch a real queue. Each scenario is a standalone script
+(see `env.sh` for the shared setup):
 
 ```sh
-cd ~/builds/android-dev-queue-manager   # build clone, flock held
-./gradlew :app:testDebugUnitTest --no-daemon
+scripts/android-e2e/dev_queue_manager/settings.sh
 ```
+
+The scenarios configure the app through the same settings file a real
+user's Settings entries produce (one scenario drives the Settings
+screen itself by hand). `lib.sh` is the shared e2e helper library,
+vendored.
+
+## Licence
+
+MIT. See `LICENSE`.
