@@ -46,7 +46,9 @@ dq_kill_backend() {
 trap dq_kill_backend EXIT
 
 # DQ_SEED '{"key": ..., "sessions": [...], ...}', seed backend state.
-# The key is always the synthetic e2e key the app is configured with.
+# The key is the synthetic e2e viewer key, the same value the app is
+# configured with (dq_seed_settings), so a passing scenario proves the
+# app sends the configured key.
 DQ_SEED() {
     local key payload
     key="e2e-viewer-key"
@@ -100,6 +102,38 @@ PY
     [ "$code" = "200" ] || { echo "e2e: quota seed failed ($code)" >&2; return 1; }
 }
 
+# The app's on-device settings, written before the first launch of a
+# scenario: the loopback API double's URL and the synthetic keys. The
+# app reads them from its app-private SharedPreferences (the same file
+# the Settings screen writes), so a passing scenario exercises the same
+# path a real user's entered values take. One scenario (settings.sh)
+# drives that screen by hand instead of pre-seeding.
+DQ_APP_URL="${DQ_APP_URL:-http://10.0.2.2:8791/dev-queue/}"
+DQ_APP_VIEWER_KEY="${DQ_APP_VIEWER_KEY:-e2e-viewer-key}"
+DQ_APP_QUOTA_KEY="${DQ_APP_QUOTA_KEY:-e2e-quota-key}"
+DQ_APP_QUOTA_URL="${DQ_APP_QUOTA_URL:-http://10.0.2.2:8791/api/monitor/usage/quota/limit}"
+
+dq_seed_settings() {
+    local xml
+    xml=$(python3 - "$PKG" "$DQ_APP_URL" "$DQ_APP_VIEWER_KEY" \
+        "$DQ_APP_QUOTA_KEY" "$DQ_APP_QUOTA_URL" <<'PY'
+import sys
+pkg, url, key, zkey, zurl = sys.argv[1:6]
+esc = lambda v: v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+values = [("queue_base_url", url), ("queue_api_key", key)]
+if zkey:
+    values.append(("zai_api_key", zkey))
+    values.append(("zai_quota_url", zurl))
+inner = "".join("    <%s>%s</%s>\n" % (k, esc(v), k) for k, v in values)
+print('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>')
+print("<map>")
+print(inner, end="")
+print("</map>")
+PY
+)
+    printf '%s\n' "$xml" | adb_e shell "run-as $PKG sh -c 'mkdir -p shared_prefs && cat > shared_prefs/settings.xml'"
+}
+
 # DQ_THEME dark|light, AVD system theme. Pooled AVDs boot pristine, so
 # night mode must be set by the scenario on every run (it does NOT persist).
 DQ_THEME() { # dark|light -> cmd uimode night yes|no
@@ -114,9 +148,15 @@ DQ_THEME() { # dark|light -> cmd uimode night yes|no
 # DQ_LAUNCH, cold launch with one retry: a transient host-network failure
 # leaves the app on its Failed screen; tap the Retry button it offers.
 DQ_LAUNCH() {
-    # Pre-grant POST_NOTIFICATIONS (reminders convention): the app
-    # asks on first open, and on a pristine AVD the system prompt
-    # would cover the UI every scenario waits on.
+    # Configure the app from scratch on a pristine AVD: force-stop (a
+    # previous leg may have left it up), clear app data (a stale
+    # settings file from an earlier run would win over the seed), seed
+    # the settings file, and pre-grant POST_NOTIFICATIONS (the app asks
+    # on first open, and on a pristine AVD the system prompt would
+    # cover the UI every scenario waits on).
+    adb_e shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    adb_e shell pm clear "$PKG" >/dev/null
+    dq_seed_settings
     adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
     e2e_launch "$PKG/.MainActivity"
     if ! e2e_text_on_screen "Dev session queue"; then
