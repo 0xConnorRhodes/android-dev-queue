@@ -1,4 +1,4 @@
-* Server settings entered in the app: URL, viewer key, and quota key
+* Server settings entered in the app: URL, viewer key, and quota key (v50)
 
 <2026-12-14 Mon>
 
