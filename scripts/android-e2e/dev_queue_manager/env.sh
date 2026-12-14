@@ -124,8 +124,8 @@ values = [("queue_base_url", url), ("queue_api_key", key)]
 if zkey:
     values.append(("zai_api_key", zkey))
     values.append(("zai_quota_url", zurl))
-inner = "".join("    <%s>%s</%s>\n" % (k, esc(v), k) for k, v in values)
-print('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>')
+inner = "".join("    <string name='%s'>%s</string>\n" % (k, esc(v)) for k, v in values)
+print('<?xml version=\'1.0\' encoding=\'utf-8\' standalone=\'yes\' ?>')
 print("<map>")
 print(inner, end="")
 print("</map>")

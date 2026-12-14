@@ -82,7 +82,7 @@ echo "e2e: settings: wrong-key raw-error leg PASS"
 # Seed the double with its expected key NOW, then reopen the form (the
 # values persisted app-private), correct the key, save; the save
 # triggers a refetch that now succeeds.
-DQ_SEED '{"queued": [{"id": "s1", "title": "Settings loaded me", "env": "host-a", "state": "queued", "position": 0, "branch": "t3/settings", "scopes": []}]}'
+DQ_SEED '{"sessions": [{"id": "s1", "title": "Settings loaded me", "env": "host-a", "state": "queued", "position": 0, "branch": "t3/settings", "scopes": [], "external": false, "display_section": "queued"}], "target": 3, "enabled": true}'
 e2e_tap_desc "Settings"
 e2e_wait_text "Queue server URL" 10
 settings_replace_field "wrong-key-on-purpose" "e2e-viewer-key"
@@ -92,8 +92,10 @@ e2e_screenshot "04-corrected-values-load"
 echo "e2e: settings: corrected-values load leg PASS"
 
 # ---- Leg 3: no quota key, gauge off -------------------------------------
+# Seed before the launch: the configured app fetches api/state on cold
+# start, and nothing else triggers a refetch in this leg.
+DQ_SEED '{"sessions": [{"id": "q1", "title": "Gauge off probe", "env": "host-b", "state": "queued", "position": 0, "branch": "t3/gauge-off", "scopes": [], "external": false, "display_section": "queued"}], "target": 3, "enabled": true}'
 DQ_APP_QUOTA_KEY="" settings_launch_fresh seed
-DQ_SEED '{"queued": [{"id": "q1", "title": "Gauge off probe", "env": "host-b", "state": "queued", "position": 0, "branch": "t3/gauge-off", "scopes": []}]}'
 e2e_wait_text "Gauge off probe" 15
 e2e_wait_text "GLM tokens: -" 10
 # No quota request: the unseeded double 500s every quota request and

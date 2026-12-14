@@ -85,7 +85,7 @@ e2e_assert_text "Daemon:"
 e2e_assert_text "enabled"
 e2e_assert_text "Tokens reset at Tue Nov 24, 9:00 AM CST"
 e2e_assert_text "E2E Queue One $RUN_ID"
-e2e_assert_text "E2E Queue Two $RUN_ID"
+e2e_scroll_to_text "E2E Queue Two $RUN_ID" 12
 if e2e_text_on_screen "Queue is empty."; then
     echo "e2e: queued empty state shown on a full queue" >&2
     exit 1
@@ -192,7 +192,11 @@ if e2e_text_on_screen "Collapse Failed" || e2e_text_on_screen "Expand Failed" ||
     echo "e2e: failed section rendered while empty" >&2
     exit 1
 fi
-e2e_assert_text "Nothing finished."
+# On tall-phone AVDs the finished empty state sits below the fold;
+# scroll_to doubles as the assert, and the daemon toggle scrolls back
+# up with the header block.
+e2e_scroll_to_text "Nothing finished." 12
+e2e_scroll_up_to_text "disabled" 12
 e2e_assert_text "disabled"
 # The header note mentions the word Reviewed, so probe the heading's
 # chevron content-desc instead of the title text.
