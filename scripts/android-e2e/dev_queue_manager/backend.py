@@ -26,10 +26,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8791
 
-# The model registry is defined once, in the server-side model registry;
-# this double imports it by path instead of keeping its own copy.
+# The model registry is defined once on the queue server; this double
+# imports the vendored copy (models.py at the repo root) instead of
+# keeping its own.
 import importlib.util as _ilu
-_reg_path = pathlib.Path(__file__).resolve().parents[3] / "models.json"
+_reg_path = pathlib.Path(__file__).resolve().parents[3] / "models.py"
 _spec = _ilu.spec_from_file_location("dev_queue_model_registry", _reg_path)
 _reg = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_reg)
 MODEL_OPTIONS = _reg.MODEL_OPTIONS
