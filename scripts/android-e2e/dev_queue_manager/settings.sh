@@ -21,6 +21,13 @@
 PKG="${E2E_PKG:?}"
 RUN_ID=$(date +%s)
 
+# The double must be up and SEEDED for the 401 legs: an unseeded double
+# answers 500 ("backend not seeded") before any key check, which would
+# make the wrong-key legs pass for the wrong reason. Seed a DECOY key so
+# the form's typed key is genuinely wrong against a real seeded backend.
+dq_start_backend
+DQ_SEED '{"key": "decoy-viewer-key", "sessions": [], "target": 3, "enabled": true}'
+
 settings_launch_fresh() { # [seed], clear app data + (optionally) seed + relaunch
     adb_e shell am force-stop "$PKG" >/dev/null 2>&1 || true
     adb_e shell pm clear "$PKG" >/dev/null
@@ -31,16 +38,71 @@ settings_launch_fresh() { # [seed], clear app data + (optionally) seed + relaunc
     e2e_launch "$PKG/.MainActivity"
 }
 
-# Replace a compose text field's value: tap the current value, delete
-# it with DEL key events (deterministic, no selection gestures), type
-# the replacement (spaces need the %s escape the harness uses).
+# Type into the FOCUSED field and verify the text landed: pooled-AVD
+# IMEs drop characters under host load (v88 learning), so the field
+# contents are checked from the dump and wiped + retyped on
+# truncation, giving up loudly after three attempts.
+settings_type_into_focused() { # TEXT
+    local text="$1" i
+    for i in 1 2 3; do
+        adb_e shell "input text '$text'"
+        sleep 1
+        if e2e_dump | grep -q "text=\"$text\""; then return 0; fi
+        adb_e shell input keyevent 123   # MOVE_END
+        for _ in $(seq 1 60); do adb_e shell input keyevent 67; done  # DEL
+    done
+    echo "e2e: FAIL, IME kept dropping characters typing $text" >&2
+    exit 1
+}
+
+# Replace a compose text field's value: tap the current value, move
+# the cursor to the END (the tap lands mid-string, and bare DELs would
+# only clear backward from there, leaving a suffix), delete it with
+# DEL key events, type the replacement, and verify the field carries
+# exactly the new text (retrying the whole replace when the IME ate
+# characters).
 settings_replace_field() { # CURRENT-VALUE NEW-TEXT
-    e2e_tap_text "$1"
+    local i
+    for i in 1 2 3; do
+        e2e_tap_text "$1"
+        sleep 1
+        adb_e shell input keyevent 123   # MOVE_END
+        local len="${#1}"
+        for _ in $(seq 1 $((len + 2))); do adb_e shell input keyevent 67; done
+        adb_e shell "input text '$2'"
+        sleep 1
+        if e2e_dump | grep -q "text=\"$2\""; then return 0; fi
+    done
+    echo "e2e: FAIL, could not replace the field with $2" >&2
+    exit 1
+}
+
+# The pooled AVD's IME turns swipes near the bottom half into glide
+# typing or swallowed events (agent-messenger tablet e2e learning),
+# so the IME is closed with ESC before any scroll or button tap that
+# follows typing. The field keeps its text; only the keyboard hides.
+settings_close_ime() {
+    adb_e shell input keyevent 111
     sleep 1
-    local i len="${#1}"
-    for i in $(seq 1 $((len + 2))); do adb_e shell input keyevent 67; done
-    adb_e shell input text "$2"
-    sleep 1
+}
+
+# Tap Test connection and wait for the result line, retrying the tap
+# when the result does not land: a dump-to-tap race under host load
+# (another session's e2e run on the same pool) can send the tap
+# somewhere inert, and a lost probe must not read as an app failure.
+settings_test_and_wait() { # EXPECTED-SUBSTRING
+    local want="$1" i
+    for i in 1 2 3; do
+        e2e_tap_text "Test connection"
+        local waited=0
+        while [ "$waited" -lt 12 ]; do
+            if e2e_text_on_screen "$want"; then return 0; fi
+            sleep 1; waited=$((waited + 1))
+        done
+        echo "e2e: test-connection attempt $i did not render '$want'; re-tapping" >&2
+    done
+    echo "e2e: the Test connection result never showed: $want" >&2
+    return 1
 }
 
 # ---- Leg 1: no settings at all -----------------------------------------
@@ -69,19 +131,17 @@ e2e_tap_desc "Settings"
 e2e_wait_text "Queue server URL" 10
 e2e_tap_text "Queue server URL"
 sleep 1
-adb_e shell input text "http://10.0.2.2:8791/dev-queue/"
-sleep 1
+settings_type_into_focused "http://10.0.2.2:8791/dev-queue/"
 e2e_tap_text "Viewer key (x-api-key)"
 sleep 1
-adb_e shell input text "wrong-key-on-purpose"
-sleep 1
+settings_type_into_focused "wrong-key-on-purpose"
+settings_close_ime
 # Test connection probes the form's CURRENT values, no save: the raw
 # 401 from the double must render under the button (the "Queue: "
 # prefix is the button's result line, not the main screen's Failed
-# state, which nothing can have triggered yet).
-e2e_scroll_to_text "Test connection" 12
-e2e_tap_text "Test connection"
-e2e_wait_text "Queue: HTTP 401" 15
+# state, which nothing can have triggered yet). The button sits right
+# below Save, on screen once the IME is closed; no scroll needed.
+settings_test_and_wait "Queue: HTTP 401"
 e2e_screenshot "03-test-connection-raw-error"
 echo "e2e: settings: test-connection wrong-key raw-error leg PASS"
 # Save persists the wrong values; the state fetch 401s and the raw
@@ -118,9 +178,8 @@ e2e_wait_text "Settings loaded me" 15
 e2e_tap_desc "Settings"
 e2e_wait_text "Queue server URL" 10
 e2e_scroll_to_text "Test connection" 12
-e2e_tap_text "Test connection"
-e2e_wait_text "Queue: OK (1 session)" 15
-e2e_wait_text "Quota: OK (35% used)" 15
+settings_test_and_wait "Queue: OK (1 session)"
+settings_test_and_wait "Quota: OK (35% used)"
 e2e_screenshot "04b-test-connection-ok"
 echo "e2e: settings: test-connection ok leg PASS"
 
