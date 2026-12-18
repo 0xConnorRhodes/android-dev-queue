@@ -1,4 +1,4 @@
-# android-dev-queue-manager (Android, Kotlin + Compose)
+# android-dev-queue (Android, Kotlin + Compose)
 
 The Dev Session Queue's native phone client: cache-first queue view,
 every control surface the queue API offers, UnifiedPush session-event

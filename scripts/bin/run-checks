@@ -22,6 +22,6 @@ if [ ! -x "$gate" ]; then
 fi
 
 if [ $# -gt 0 ]; then
-  exec "$gate" --repo android-dev-queue-manager --repo-dir "$root" --stdin
+  exec "$gate" --repo android-dev-queue --repo-dir "$root" --stdin
 fi
-exec "$gate" --repo android-dev-queue-manager --repo-dir "$root"
+exec "$gate" --repo android-dev-queue --repo-dir "$root"
