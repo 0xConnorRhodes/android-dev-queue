@@ -20,7 +20,7 @@ class GlmQuotaException(message: String) : Exception(message)
 
 object GlmQuotaParser {
     // the server-side formatter: "%a %b %-d, %-I:%M %p %Z" in
-    // America/Chicago, "Tokens reset at Mon Dec 1, 2:14 PM CST".
+    // America/Chicago, "Tokens reset at Sun Nov 22, 2:14 PM CST".
     private val fmt: DateTimeFormatter =
         DateTimeFormatter.ofPattern("EEE MMM d, h:mm a z", Locale.US)
     private val CHICAGO: ZoneId = ZoneId.of("America/Chicago")

@@ -138,6 +138,7 @@ fun QueueScreen(
     onOpenSessionConsumed: () -> Unit = {},
     settings: AppSettings = AppSettings(queueBaseUrl = "https://queue.example.com", queueApiKey = "key"),
     onSaveSettings: (AppSettings) -> Unit = {},
+    onTestConnection: suspend (AppSettings) -> List<String> = { emptyList() },
 ) {
     val snackbar = remember { SnackbarHostState() }
     // The session whose detail is open (card tap or a notification
@@ -190,6 +191,7 @@ fun QueueScreen(
                     onSaveSettings(it)
                 },
                 onBack = { showSettings = false },
+                onTestConnection = onTestConnection,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         } else if (!settings.queueConfigured) {

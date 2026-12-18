@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
                         onOpenSessionConsumed = vm::clearPendingDetail,
                         settings = settings,
                         onSaveSettings = { app.repo.saveSettings(it) },
+                        onTestConnection = { app.repo.testConnection(it) },
                     )
                 }
             }

@@ -102,7 +102,7 @@ class GlmQuotaTest {
         // the Nov 1 DST end). the server-side formatter's exact shape.
         val epochMs = Instant.parse("2026-11-22T20:14:00Z").toEpochMilli()
         assertEquals(
-            "Tokens reset at Mon Dec 1, 2:14 PM CST",
+            "Tokens reset at Sun Nov 22, 2:14 PM CST",
             GlmQuotaParser.formatReset(epochMs),
         )
     }

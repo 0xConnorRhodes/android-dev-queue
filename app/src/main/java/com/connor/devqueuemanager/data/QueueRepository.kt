@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -193,6 +194,46 @@ class QueueRepository(
                 }
             }
         }
+    }
+
+    /** Probe the settings form's CURRENT values (Test connection
+     *  button): one GET per configured service, raw result lines, no
+     *  state changes (nothing persisted, no refresh triggered, the
+     *  error flows never fire). Queue is probed whenever the form
+     *  carries a URL and key; quota only when a quota key is entered.
+     *  Failures surface the server's own text, never reworded. */
+    suspend fun testConnection(s: AppSettings): List<String> = coroutineScope {
+        val lines = mutableListOf<String>()
+        if (s.queueBaseUrl.isBlank() || s.queueApiKey.isBlank()) {
+            lines.add("Queue: enter the server URL and viewer key first")
+        } else {
+            lines.add(
+                try {
+                    val api = QueueApi(
+                        key = s.queueApiKey,
+                        baseUrl = s.queueBaseUrl.trim().trimEnd('/') + "/",
+                    )
+                    val st = api.getState()
+                    val n = st.queued.size + st.running.size +
+                        st.failed.size + st.finished.size
+                    val noun = if (n == 1) "1 session" else "$n sessions"
+                    "Queue: OK ($noun)"
+                } catch (e: Exception) {
+                    "Queue: ${e.message ?: e.toString()}"
+                }
+            )
+        }
+        if (s.zaiApiKey.isNotBlank()) {
+            lines.add(
+                try {
+                    val raw = QuotaApi(key = s.zaiApiKey, url = s.zaiQuotaUrl).getQuota()
+                    "Quota: OK (${GlmQuotaParser.parse(raw).usedPercent}% used)"
+                } catch (e: Exception) {
+                    "Quota: ${e.message ?: e.toString()}"
+                }
+            )
+        }
+        lines
     }
 
     /** One GET of the quota endpoint per trigger. On failure: raw error in

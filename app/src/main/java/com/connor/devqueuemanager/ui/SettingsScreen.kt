@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -23,22 +24,29 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.connor.devqueuemanager.data.AppSettings
+import kotlinx.coroutines.launch
 
 /** The server settings form: queue base URL, viewer key, and the
  *  optional Z.ai quota key + endpoint. Values persist app-private and
  *  survive app updates. The quota key is optional; everything else is
- *  required before the queue can load. */
+ *  required before the queue can load. A Test connection button
+ *  probes the form's CURRENT values (before saving) and shows one raw
+ *  result line per configured service. */
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
     onSave: (AppSettings) -> Unit,
     onBack: () -> Unit,
+    onTestConnection: suspend (AppSettings) -> List<String> = { emptyList() },
     modifier: Modifier = Modifier,
 ) {
     var queueUrl by remember { mutableStateOf(settings.queueBaseUrl) }
     var queueKey by remember { mutableStateOf(settings.queueApiKey) }
     var zaiKey by remember { mutableStateOf(settings.zaiApiKey) }
     var zaiUrl by remember { mutableStateOf(settings.zaiQuotaUrl) }
+    var testLines by remember { mutableStateOf<List<String>?>(null) }
+    var testing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val valid = queueUrl.isNotBlank() && queueKey.isNotBlank()
 
@@ -86,6 +94,31 @@ fun SettingsScreen(
             enabled = valid,
             modifier = Modifier.fillMaxWidth().testTag("settings-save"),
         ) { Text("Save") }
+        Button(
+            onClick = {
+                val probe = AppSettings(
+                    queueBaseUrl = queueUrl,
+                    queueApiKey = queueKey,
+                    zaiApiKey = zaiKey,
+                    zaiQuotaUrl = zaiUrl,
+                )
+                testing = true
+                scope.launch {
+                    testLines = onTestConnection(probe)
+                    testing = false
+                }
+            },
+            enabled = valid && !testing,
+            modifier = Modifier.fillMaxWidth().testTag("settings-test"),
+        ) { Text(if (testing) "Testing..." else "Test connection") }
+        testLines?.forEach { line ->
+            Text(
+                line,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.testTag("settings-test-result"),
+            )
+        }
         Text(
             "Saving refetches the queue and the quota with the new " +
                 "values immediately.",

@@ -468,10 +468,10 @@ class QueueScreenUiTest {
     fun quotaResetRendersAtFullyUsed() {
         setContent(
             QueueUiState.Ready(state()),
-            QuotaUiState(used = 100, resetText = "Tokens reset at Mon Dec 1, 2:14 PM CST"),
+            QuotaUiState(used = 100, resetText = "Tokens reset at Sun Nov 22, 2:14 PM CST"),
         )
         assertTrue(exists("GLM tokens: 100% used"))
-        assertTrue(exists("Tokens reset at Mon Dec 1, 2:14 PM CST"))
+        assertTrue(exists("Tokens reset at Sun Nov 22, 2:14 PM CST"))
     }
 
     @Test

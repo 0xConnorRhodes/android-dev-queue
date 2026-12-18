@@ -3,6 +3,7 @@ package com.connor.devqueuemanager.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.connor.devqueuemanager.QueueApp
+import com.connor.devqueuemanager.data.AppSettings
 import com.connor.devqueuemanager.data.ModelOption
 import com.connor.devqueuemanager.data.QuotaUiState
 import com.connor.devqueuemanager.data.QueueUiState
@@ -19,6 +20,11 @@ class QueueViewModel(app: Application) : AndroidViewModel(app), QueueActions {
     val pendingDetail: StateFlow<String?> = repo.pendingDetail
 
     fun clearPendingDetail() = repo.clearPendingDetail()
+
+    /** Probe the settings form's current values (Test connection
+     *  button); raw result lines, no state changes. */
+    suspend fun testConnection(s: AppSettings): List<String> =
+        repo.testConnection(s)
 
     override fun refreshAll() = repo.refreshAll()
     override fun refresh() = repo.refresh()

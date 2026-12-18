@@ -3,10 +3,11 @@
 # double (scripts/android-e2e/dev_queue_manager/backend.py, in-memory,
 # never touches the production queue) and seeds it via /__seed.
 #
-# The double requires the synthetic e2e viewer key (the same value the
-# app bakes in at build time), so a passing scenario proves the app sends
-# the correct key. Scenarios run sequentially, the port is fixed because
-# the e2e build bakes http://10.0.2.2:8791 into the APK.
+# The double requires the synthetic e2e viewer key, the same value the
+# scenarios seed into the app's settings, so a passing scenario proves
+# the app sends the configured key. Scenarios run sequentially, the
+# port is fixed because the seeded settings point the app at
+# http://10.0.2.2:8791.
 #
 # Scenario helpers: DQ_SEED "<json-file-or-heredoc>"  (seeds and returns 0)
 #                   DQ_STATE                          (dumps current api/state)
@@ -85,9 +86,10 @@ for s in data['sessions']:
 }
 
 # DQ_SEED_QUOTA '<full quota-monitor response json>', seeds the Z.ai
-# quota double (queue state untouched). The zai key comes from the build-time secret store, the
-# same value the app bakes in, so a passing scenario proves the app sends
-# the correct key RAW (the double rejects Bearer-prefixed headers).
+# quota double (queue state untouched). The zai key is the synthetic
+# e2e value the scenarios seed into the app's settings, so a passing
+# scenario proves the app sends the configured key RAW (the double
+# rejects Bearer-prefixed headers).
 DQ_SEED_QUOTA() {
     local zkey payload
     zkey="e2e-quota-key"

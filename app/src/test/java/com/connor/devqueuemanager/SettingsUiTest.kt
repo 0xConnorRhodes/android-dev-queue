@@ -59,6 +59,7 @@ class SettingsUiTest {
     private fun setContent(
         settings: AppSettings,
         ui: QueueUiState = QueueUiState.Loading,
+        onTestConnection: suspend (AppSettings) -> List<String> = { emptyList() },
     ) {
         calls.clear()
         saved = null
@@ -72,6 +73,7 @@ class SettingsUiTest {
                     saved = it
                     calls.add("refreshAll")
                 },
+                onTestConnection = onTestConnection,
             )
         }
         rule.waitForIdle()
@@ -124,5 +126,59 @@ class SettingsUiTest {
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("settings-save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun testConnectionDisabledWithoutRequiredValues() {
+        setContent(AppSettings(queueBaseUrl = "", queueApiKey = ""))
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("settings-test").assertIsNotEnabled()
+    }
+
+    @Test
+    fun testConnectionShowsRawResultLines() {
+        var probed: AppSettings? = null
+        setContent(
+            AppSettings(queueBaseUrl = "https://queue.example.com", queueApiKey = "key"),
+            onTestConnection = { s ->
+                probed = s
+                listOf("Queue: HTTP 401 nope", "Quota: OK (35% used)")
+            },
+        )
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("settings-test").performClick()
+        rule.waitForIdle()
+        // The probe carries the form's CURRENT values, not the saved ones.
+        assertEquals("https://queue.example.com", probed?.queueBaseUrl)
+        assertEquals("key", probed?.queueApiKey)
+        // Raw result lines render verbatim.
+        rule.onNodeWithText("Queue: HTTP 401 nope").assertExists()
+        rule.onNodeWithText("Quota: OK (35% used)").assertExists()
+    }
+
+    @Test
+    fun testConnectionProbeCarriesQuotaFields() {
+        var probed: AppSettings? = null
+        setContent(
+            AppSettings(
+                queueBaseUrl = "https://queue.example.com",
+                queueApiKey = "key",
+                zaiApiKey = "zk",
+                zaiQuotaUrl = "https://quota.example.com/x",
+            ),
+            onTestConnection = { s ->
+                probed = s
+                listOf("Queue: OK (0 sessions)")
+            },
+        )
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("settings-test").performClick()
+        rule.waitForIdle()
+        assertEquals("zk", probed?.zaiApiKey)
+        assertEquals("https://quota.example.com/x", probed?.zaiQuotaUrl)
+        rule.onNodeWithText("Queue: OK (0 sessions)").assertExists()
     }
 }

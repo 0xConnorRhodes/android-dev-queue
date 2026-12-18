@@ -1,3 +1,41 @@
+* Audit-clean credentials, Test connection button, no auto-backup (v51)
+
+<2026-12-18 Fri>
+
+An audit asked whether the GLM usage gauge could show Connor's data
+from anything baked into the app. It cannot: the released v50 APK was
+binary-grepped clean (no private host, no key-like literals; the only
+URL string is the public api.z.ai monitor endpoint, which is the
+documented default for the optional quota key), the git history is
+clean, and the server side was probed live: the queue page redirects
+to Authelia, every api route answers 401 without the viewer key,
+CouchDB answers 401, and the Z.ai endpoint rejects invalid keys with
+an in-body error and no data. The usage Connor saw on a reinstalled
+app came from app-private settings persisting across the update
+(same applicationId), not from anything shipped.
+
+Three changes came out of it. The Settings screen gained a Test
+connection button that probes the form's CURRENT values before saving
+(one raw result line per configured service: HTTP status and the
+server's own error text on failure, session count or percent used on
+success), so a wrong value is diagnosed without saving it first. The
+manifest sets allowBackup=false: Android's auto-backup could
+otherwise restore a previous install's settings.xml into a fresh
+install through a cloud/device restore, which is exactly the
+"unconfigured app shows personal data" shape this audit was about;
+update survival is unaffected (updates never involve backup). And the
+e2e settings scenario grew the button's legs (raw 401 from unsaved
+form values, OK for queue and quota against the local doubles), the
+stale "baked in at build time" harness comments were corrected, and a
+stale date fixture (Mon Dec 1 for a Nov 22 epoch) that had the unit
+suite failing on main was fixed.
+
+The central gate gained the matching hardening on the home side:
+derived personal secret values (this app's viewer key, the Z.ai key)
+are decrypted from the Forge secrets store at check time and blocked
+as exact literals in any public repo, with plant tests and a clean
+control.
+
 * Server settings entered in the app: URL, viewer key, and quota key (v50)
 
 <2026-12-14 Mon>

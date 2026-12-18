@@ -76,7 +76,7 @@ e2e_launch "$PKG"; sleep 3
 PID2=$(adb_e shell pidof "$PKG" | tr -d '[:space:]')
 [ -n "$PID2" ] && [ "$PID1" = "$PID2" ] || { echo "e2e: warm relaunch check failed ($PID1 -> $PID2)" >&2; exit 1; }
 e2e_wait_text "GLM tokens: 100% used" 20
-e2e_wait_text "Tokens reset at Mon Dec 1, 2:14 PM CST" 20
+e2e_wait_text "Tokens reset at Sun Nov 22, 2:14 PM CST" 20
 e2e_screenshot 21-quota-zero
 e2e_assert_status_bar_legible "$E2E_OUT/21-quota-zero.png" quota-zero
 
