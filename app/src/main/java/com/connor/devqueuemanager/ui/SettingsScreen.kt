@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.connor.devqueuemanager.data.AppSettings
+import com.connor.devqueuemanager.data.SettingsStore
 import kotlinx.coroutines.launch
 
 /** The server settings form: queue base URL, viewer key, and the
@@ -38,6 +39,8 @@ fun SettingsScreen(
     onSave: (AppSettings) -> Unit,
     onBack: () -> Unit,
     onTestConnection: suspend (AppSettings) -> List<String> = { emptyList() },
+    pendingImportUri: String? = null,
+    settingsStore: SettingsStore? = null,
     modifier: Modifier = Modifier,
 ) {
     var queueUrl by remember { mutableStateOf(settings.queueBaseUrl) }
@@ -56,6 +59,13 @@ fun SettingsScreen(
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        settingsStore?.let { store ->
+            ImportSection(
+                settingsStore = store,
+                pendingUri = pendingImportUri,
+                probe = { probeTarget -> onTestConnection(probeTarget) },
+            )
+        }
         Text("Settings", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(
             "The queue server URL and viewer key come from the server " +

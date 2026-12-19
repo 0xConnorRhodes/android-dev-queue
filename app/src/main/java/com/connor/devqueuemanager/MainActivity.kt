@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -28,6 +30,12 @@ import com.connor.devqueuemanager.ui.QueueViewModel
 import com.connor.devqueuemanager.ui.theme.DevQueueTheme
 
 class MainActivity : ComponentActivity() {
+
+    /** A settings bundle (application/json) opened from outside (the
+     * synced settings folder): the app opens the settings form with
+     * the file preloaded for the one approval tap. */
+    private var pendingImportUri by androidx.compose.runtime.mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Edge-to-edge with transparent system bars; the ICON appearance is
@@ -44,6 +52,7 @@ class MainActivity : ComponentActivity() {
         PushRegistrar.register(this)
         PushRegistrar.shipSavedEndpoint(this)
         handleSessionIntent(intent)
+        captureImportIntent(intent)
         setContent {
             val dark = isSystemInDarkTheme()
             DevQueueTheme(darkTheme = dark) {
@@ -74,6 +83,8 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         onSaveSettings = { app.repo.saveSettings(it) },
                         onTestConnection = { app.repo.testConnection(it) },
+                        pendingImportUri = pendingImportUri,
+                        settingsStore = app.settingsStore,
                     )
                 }
             }
@@ -84,6 +95,16 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleSessionIntent(intent)
+        captureImportIntent(intent)
+    }
+
+    /** A settings bundle opened from the synced settings folder (a
+     *  VIEW intent for a JSON file): park it for the settings form,
+     *  which offers the one approval tap. */
+    private fun captureImportIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW && intent.type == "application/json") {
+            intent.data?.let { pendingImportUri = it.toString() }
+        }
     }
 
     /** A session-event notification tap carries the session id;

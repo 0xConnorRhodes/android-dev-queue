@@ -1,3 +1,23 @@
+* Settings import: fill the server settings from a bundle file (v52)
+
+First setup on a new device no longer means typing the queue URL and
+viewer key by hand. The settings form gains an Import settings
+section at the top: pick a settings bundle file from the synced
+folder (or open one straight from the folder browser, which opens the
+settings form with the file preloaded), see which services it fills
+and which fields this app does not use, approve once, and every value
+lands through the same store the form saves with. The Queue and Quota
+services are then probed with the values as stored - the same probe
+lines the form's Test connection produces - and shown verbatim.
+
+Values are never displayed anywhere in the flow: the summary names
+fields, the results name services. A bundle addressed to another app
+is refused by name before any approval is offered, a malformed file
+shows the raw parse error, and fields the app does not know are
+reported as unused rather than silently dropped. The bundle format is
+generic across apps: JSON with the app id, a format version, and
+simple scalar fields keyed by stable names.
+
 * Audit-clean credentials, Test connection button, no auto-backup (v51)
 
 <2026-12-18 Fri>

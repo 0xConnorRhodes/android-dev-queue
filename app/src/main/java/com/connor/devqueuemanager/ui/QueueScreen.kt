@@ -99,6 +99,7 @@ import com.connor.devqueuemanager.data.parseNativeTarget
 import com.connor.devqueuemanager.data.parseTarget
 import com.connor.devqueuemanager.data.relativeTime
 import com.connor.devqueuemanager.data.AppSettings
+import com.connor.devqueuemanager.data.SettingsStore
 import androidx.compose.material.icons.filled.Settings
 import com.connor.devqueuemanager.ui.theme.warnBg
 import com.connor.devqueuemanager.ui.theme.warnBorder
@@ -139,6 +140,8 @@ fun QueueScreen(
     settings: AppSettings = AppSettings(queueBaseUrl = "https://queue.example.com", queueApiKey = "key"),
     onSaveSettings: (AppSettings) -> Unit = {},
     onTestConnection: suspend (AppSettings) -> List<String> = { emptyList() },
+    pendingImportUri: String? = null,
+    settingsStore: SettingsStore? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     // The session whose detail is open (card tap or a notification
@@ -185,7 +188,9 @@ fun QueueScreen(
         if (showSettings) {
             BackHandler(enabled = true) { showSettings = false }
             SettingsScreen(
-                settings,
+                settings = settings,
+                pendingImportUri = pendingImportUri,
+                settingsStore = settingsStore,
                 onSave = {
                     showSettings = false
                     onSaveSettings(it)
