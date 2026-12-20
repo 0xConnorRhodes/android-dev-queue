@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.connor.devqueuemanager.data.ImportBundle
 import com.connor.devqueuemanager.data.ImportSectionResult
 import com.connor.devqueuemanager.data.InvalidBundleException
+import com.connor.devqueuemanager.data.AdbImport
 import com.connor.devqueuemanager.data.SettingsImport
 import com.connor.devqueuemanager.data.SettingsStore
 import com.connor.devqueuemanager.data.WrongAppException
@@ -105,6 +108,31 @@ fun ImportSection(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(8.dp))
+
+    // The ADB pairing: when allowed, an adb shell can apply a bundle
+    // for this app without the tap (data/AdbImport.kt). Toggled here
+    // so it can also be revoked without touching app data.
+    var adbAllowed by remember { mutableStateOf(AdbImport.approved(context)) }
+    Spacer(Modifier.height(4.dp))
+    Row {
+        Text(
+            "ADB import: " + if (adbAllowed) "always allowed" else "asks every time",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+        )
+        Text(
+            if (adbAllowed) "Revoke" else "Allow",
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .clickable {
+                    AdbImport.setApproved(context, !adbAllowed)
+                    adbAllowed = !adbAllowed
+                }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+        )
+    }
 
     if (bundle == null && error == null && results == null) {
         Text(
