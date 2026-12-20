@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
                     val vm: QueueViewModel = viewModel()
                     val app = QueueApp.get(application)
                     val settings = app.settingsStore.settings.collectAsStateWithLifecycle().value
+                    val notifyEnabled = app.settingsStore.notifyEnabled
+                        .collectAsStateWithLifecycle().value
                     QueueScreen(
                         ui = vm.ui.collectAsStateWithLifecycle().value,
                         quota = vm.quota.collectAsStateWithLifecycle().value,
@@ -85,6 +87,10 @@ class MainActivity : ComponentActivity() {
                         onTestConnection = { app.repo.testConnection(it) },
                         pendingImportUri = pendingImportUri,
                         settingsStore = app.settingsStore,
+                        notifyEnabled = notifyEnabled,
+                        onSetNotifyEnabled = { enabled ->
+                            PushRegistrar.setNotificationsEnabled(this@MainActivity, enabled)
+                        },
                     )
                 }
             }

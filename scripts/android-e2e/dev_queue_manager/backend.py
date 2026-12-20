@@ -349,6 +349,11 @@ class Handler(BaseHTTPRequestHandler):
                 BACKEND.token_reset = body.get("token_reset")
                 for doc in body.get("sessions", []):
                     BACKEND.sessions[doc["id"]] = dict(doc)
+                # Push endpoints as the server would hold them
+                # ({device_id: endpoint}): the notify-toggle scenario
+                # seeds one so the toggle-off leg can prove the app
+                # told the server to drop it.
+                BACKEND.push_devices = dict(body.get("push_devices") or {})
                 handled = True
             if "quota" in body:
                 EXPECTED_ZAI_KEY = body.get("zai_key")

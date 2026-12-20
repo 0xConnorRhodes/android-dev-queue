@@ -142,6 +142,8 @@ fun QueueScreen(
     onTestConnection: suspend (AppSettings) -> List<String> = { emptyList() },
     pendingImportUri: String? = null,
     settingsStore: SettingsStore? = null,
+    notifyEnabled: Boolean = true,
+    onSetNotifyEnabled: (Boolean) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     // The session whose detail is open (card tap or a notification
@@ -191,6 +193,8 @@ fun QueueScreen(
                 settings = settings,
                 pendingImportUri = pendingImportUri,
                 settingsStore = settingsStore,
+                notifyEnabled = notifyEnabled,
+                onSetNotifyEnabled = onSetNotifyEnabled,
                 onSave = {
                     showSettings = false
                     onSaveSettings(it)

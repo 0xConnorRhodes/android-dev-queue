@@ -31,6 +31,9 @@ stops a session, the queue daemon is the only actor that does.
   pushes session events to it through any UnifiedPush distributor
   (ntfy is the common one). No foreground service and no persistent
   notification. Notification taps deep-link to that session's detail.
+  A toggle in Settings switches them off at the registration level:
+  off unregisters the endpoint (the server stops sending, no push
+  wakes the app), on registers again and alerts resume.
 - **GLM coding-plan quota gauge** (optional). A slim pinned bar with
   the 5-hour window's used percentage from Z.ai's quota monitor, plus
   the reset time at 100% used. Fetched once per queue refresh trigger,

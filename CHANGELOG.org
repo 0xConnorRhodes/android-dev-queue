@@ -1,3 +1,23 @@
+* Notifications toggle: session-event pushes switch off at the registration level
+
+The settings form gains a Notifications section with one switch
+(applies on tap, no Save). Off is a full registration teardown, not
+a mute: the app drops its saved endpoint, tells the server to stop
+sending (`api/push/unregister`), and unregisters from the UnifiedPush
+distributor, so no background wake reaches the app at all — and the
+delivery handler refuses everything while off (parse, post, even the
+debug PUSH_TEST seam), so no notification-only code runs. On
+registers the endpoint again: the distributor's new endpoint ships
+to the server (an already-saved endpoint re-ships immediately; the
+server upsert is idempotent) and alerts resume. The toggle is a
+behavior switch outside [AppSettings]: a settings bundle import and
+the form's Save never touch it, and it survives updates in its own
+pref. Default on, unchanged behavior. Unit tests pin the gate (off
+drops payloads, on posts again; unregister drops the endpoint but
+keeps the device id); the notify-toggle e2e scenario drives the
+switch end to end against the API double (off: the device leaves
+the server's map, a delivered push posts nothing; on: the same push
+alerts again, title and body intact).
 * Settings import over ADB: the bundle applies from adb shell, gated like the in-app import (v55)
 
 The settings bundle the in-app import takes now also arrives over
