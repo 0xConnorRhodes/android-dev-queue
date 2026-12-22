@@ -16,12 +16,14 @@ import java.util.concurrent.TimeUnit
 class QuotaApi(
     private val key: String,
     private val url: String,
+    private val callTimeoutSeconds: Long = 15,
 ) {
     private val client = OkHttpClient.Builder()
         .followRedirects(false)
         .followSslRedirects(false)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(callTimeoutSeconds, TimeUnit.SECONDS)
         .build()
 
     /** Returns the raw response body; throws [ApiException] with the raw

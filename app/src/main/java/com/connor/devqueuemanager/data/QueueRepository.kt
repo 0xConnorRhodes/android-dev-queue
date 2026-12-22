@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -58,6 +57,7 @@ data class QuotaUiState(
 class QueueRepository(
     context: Context,
     private val settingsStore: SettingsStore,
+    private val callTimeoutSeconds: Long = 15,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refreshMutex = Mutex()
@@ -71,12 +71,14 @@ class QueueRepository(
      *  slash goes back on here. */
     fun queueApi(): QueueApi {
         val s = settingsStore.current()
-        return QueueApi(key = s.queueApiKey, baseUrl = s.queueBaseUrl + "/")
+        return QueueApi(key = s.queueApiKey, baseUrl = s.queueBaseUrl + "/",
+                        callTimeoutSeconds = callTimeoutSeconds)
     }
 
     private fun quotaApi(): QuotaApi {
         val s = settingsStore.current()
-        return QuotaApi(key = s.zaiApiKey, url = s.zaiQuotaUrl)
+        return QuotaApi(key = s.zaiApiKey, url = s.zaiQuotaUrl,
+                        callTimeoutSeconds = callTimeoutSeconds)
     }
 
     private fun queueConfigured(): Boolean = settingsStore.current().queueConfigured
@@ -201,38 +203,46 @@ class QueueRepository(
      *  error flows never fire). Queue is probed whenever the form
      *  carries a URL and key; quota only when a quota key is entered.
      *  Failures surface the server's own text, never reworded. */
-    suspend fun testConnection(s: AppSettings): List<String> = coroutineScope {
+    suspend fun testConnection(s: AppSettings): List<String> {
+        // The probes are blocking network calls. They run through
+        // probeConnectionLines, which moves them to Dispatchers.IO
+        // and bounds each one, so calling this from the main thread
+        // (the settings screen does) can never freeze the UI.
         val lines = mutableListOf<String>()
+        var queueProbe: (() -> String)? = null
         if (s.queueBaseUrl.isBlank() || s.queueApiKey.isBlank()) {
             lines.add("Queue: enter the server URL and viewer key first")
         } else {
-            lines.add(
-                try {
-                    val api = QueueApi(
-                        key = s.queueApiKey,
-                        baseUrl = s.queueBaseUrl.trim().trimEnd('/') + "/",
-                    )
-                    val st = api.getState()
-                    val n = st.queued.size + st.running.size +
-                        st.failed.size + st.finished.size
-                    val noun = if (n == 1) "1 session" else "$n sessions"
-                    "Queue: OK ($noun)"
-                } catch (e: Exception) {
-                    "Queue: ${e.message ?: e.toString()}"
-                }
-            )
+            queueProbe = {
+                val api = QueueApi(
+                    key = s.queueApiKey,
+                    baseUrl = s.queueBaseUrl.trim().trimEnd('/') + "/",
+                    callTimeoutSeconds = callTimeoutSeconds,
+                )
+                val st = api.getState()
+                val n = st.queued.size + st.running.size +
+                    st.failed.size + st.finished.size
+                val noun = if (n == 1) "1 session" else "$n sessions"
+                "Queue: OK ($noun)"
+            }
         }
+        var quotaProbe: (() -> String)? = null
         if (s.zaiApiKey.isNotBlank()) {
-            lines.add(
-                try {
-                    val raw = QuotaApi(key = s.zaiApiKey, url = s.zaiQuotaUrl).getQuota()
-                    "Quota: OK (${GlmQuotaParser.parse(raw).usedPercent}% used)"
-                } catch (e: Exception) {
-                    "Quota: ${e.message ?: e.toString()}"
-                }
-            )
+            quotaProbe = {
+                val raw = QuotaApi(key = s.zaiApiKey, url = s.zaiQuotaUrl,
+                                   callTimeoutSeconds = callTimeoutSeconds)
+                    .getQuota()
+                "Quota: OK (${GlmQuotaParser.parse(raw).usedPercent}% used)"
+            }
         }
-        lines
+        lines.addAll(
+            probeConnectionLines(
+                timeoutMs = (callTimeoutSeconds + 5) * 1000,
+                queueProbe = queueProbe,
+                quotaProbe = quotaProbe,
+            )
+        )
+        return lines
     }
 
     /** One GET of the quota endpoint per trigger. On failure: raw error in

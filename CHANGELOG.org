@@ -1,3 +1,9 @@
+* Test connection no longer freezes the app, and refresh cannot stall on a stuck fetch
+
+The settings Test connection ran its network calls on the screen thread, so a slow server handshake froze the whole app until Android reported it unresponsive. The test now runs off the UI thread with a time bound, and a failure shows the raw error.
+
+Queue and quota calls now carry a whole-call timeout. A stuck fetch can no longer hold up refresh indefinitely: it fails with its raw error shown, and the next refresh shows the server counts as they are.
+
 * Notifications removed, and the app now runs on Android 7 (API 24) (v56)
 
 Session notifications are gone entirely. The app no longer

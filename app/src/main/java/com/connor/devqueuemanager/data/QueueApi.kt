@@ -35,10 +35,16 @@ class ApiException(val code: Int, val body: String) : Exception(rawText(code, bo
 class QueueApi(
     private val key: String,
     private val baseUrl: String,
+    private val callTimeoutSeconds: Long = 15,
 ) {
+    // callTimeout bounds the WHOLE call, including DNS resolution and
+    // the TLS handshake. The per-phase timeouts alone do not bound a
+    // stalled handshake, so a bad network could hold a call (and the
+    // refresh mutex behind it) for minutes.
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(callTimeoutSeconds, TimeUnit.SECONDS)
         .build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
