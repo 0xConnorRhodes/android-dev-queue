@@ -1,4 +1,4 @@
-* Test connection no longer freezes the app, and refresh cannot stall on a stuck fetch
+* Test connection no longer freezes the app, and refresh cannot stall on a stuck fetch (v57)
 
 The settings Test connection ran its network calls on the screen thread, so a slow server handshake froze the whole app until Android reported it unresponsive. The test now runs off the UI thread with a time bound, and a failure shows the raw error.
 
