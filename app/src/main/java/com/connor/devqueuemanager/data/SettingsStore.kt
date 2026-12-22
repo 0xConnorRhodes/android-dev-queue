@@ -40,20 +40,6 @@ class SettingsStore(context: Context) {
     private val _settings = MutableStateFlow(current())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
-    /** Session-event notifications on/off. Lives OUTSIDE [AppSettings]
-     *  on purpose: it is a behavior switch, not a server value, so a
-     *  settings bundle import and the form's Save never touch it. */
-    private val _notifyEnabled = MutableStateFlow(
-        prefs.getBoolean(K_NOTIFY_ENABLED, true))
-    val notifyEnabled: StateFlow<Boolean> = _notifyEnabled.asStateFlow()
-
-    /** Persist the toggle. The registration legs that make it true
-     *  (endpoint unregister/re-register) live in PushRegistrar, the
-     *  one seam every push path already goes through. */
-    fun setNotifyEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(K_NOTIFY_ENABLED, enabled).apply()
-        _notifyEnabled.value = enabled
-    }
 
     fun current(): AppSettings = AppSettings(
         queueBaseUrl = prefs.getString(K_QUEUE_URL, "").orEmpty().trim().trimEnd('/'),
@@ -79,6 +65,5 @@ class SettingsStore(context: Context) {
         const val K_QUEUE_KEY = "queue_api_key"
         const val K_ZAI_KEY = "zai_api_key"
         const val K_ZAI_URL = "zai_quota_url"
-        const val K_NOTIFY_ENABLED = "notify_enabled"
     }
 }

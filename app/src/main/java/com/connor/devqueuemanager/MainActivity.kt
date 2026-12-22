@@ -1,11 +1,8 @@
 package com.connor.devqueuemanager
 
-import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.content.ContextWrapper
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,8 +20,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.connor.devqueuemanager.notify.SessionNotifier
-import com.connor.devqueuemanager.notify.PushRegistrar
 import com.connor.devqueuemanager.ui.QueueScreen
 import com.connor.devqueuemanager.ui.QueueViewModel
 import com.connor.devqueuemanager.ui.theme.DevQueueTheme
@@ -45,13 +40,6 @@ class MainActivity : ComponentActivity() {
         // scheme and the icon color must be switched by the SAME signal
         // (a white-on-white bug came from auto() over a pinned light theme).
         enableEdgeToEdge()
-        requestNotificationPermission()
-        // Session-event notifications arrive by UnifiedPush (the
-        // ntfy distributor holds the connection): no foreground
-        // service, no persistent notification.
-        PushRegistrar.register(this)
-        PushRegistrar.shipSavedEndpoint(this)
-        handleSessionIntent(intent)
         captureImportIntent(intent)
         setContent {
             val dark = isSystemInDarkTheme()
@@ -72,8 +60,6 @@ class MainActivity : ComponentActivity() {
                     val vm: QueueViewModel = viewModel()
                     val app = QueueApp.get(application)
                     val settings = app.settingsStore.settings.collectAsStateWithLifecycle().value
-                    val notifyEnabled = app.settingsStore.notifyEnabled
-                        .collectAsStateWithLifecycle().value
                     QueueScreen(
                         ui = vm.ui.collectAsStateWithLifecycle().value,
                         quota = vm.quota.collectAsStateWithLifecycle().value,
@@ -87,10 +73,6 @@ class MainActivity : ComponentActivity() {
                         onTestConnection = { app.repo.testConnection(it) },
                         pendingImportUri = pendingImportUri,
                         settingsStore = app.settingsStore,
-                        notifyEnabled = notifyEnabled,
-                        onSetNotifyEnabled = { enabled ->
-                            PushRegistrar.setNotificationsEnabled(this@MainActivity, enabled)
-                        },
                     )
                 }
             }
@@ -100,7 +82,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleSessionIntent(intent)
         captureImportIntent(intent)
     }
 
@@ -113,25 +94,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A session-event notification tap carries the session id;
-     *  hand it to the repository so the screen opens that session's
-     *  detail. Runs on cold start (onCreate) and on every warm tap
-     *  (onNewIntent, singleTask). */
-    private fun handleSessionIntent(intent: Intent?) {
-        val id = intent?.getStringExtra(SessionNotifier.EXTRA_SESSION_ID)
-            ?.takeIf { it.isNotEmpty() } ?: return
-        QueueApp.get(application).repo.openSession(id)
-    }
 
-    private fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
-        }
-    }
 
     private fun android.view.View.findActivity(): Activity? {
         var ctx = context

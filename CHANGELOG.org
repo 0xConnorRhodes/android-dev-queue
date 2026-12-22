@@ -1,3 +1,16 @@
+* Notifications removed, and the app now runs on Android 7 (API 24)
+
+Session notifications are gone entirely. The app no longer
+registers with a push distributor, holds no push endpoint, asks
+for no notification permission, and has no Notifications switch
+in Settings. The queue list, session detail, and the existing
+actions are unchanged.
+
+The minimum Android version drops from API 26 to API 24, so the
+app installs on Android 7 tablets. The JDK time APIs the app uses
+are handled by core library desugaring, and legacy launcher icons
+are included for older launchers.
+
 * Notifications toggle: session-event pushes switch off at the registration level
 
 The settings form gains a Notifications section with one switch

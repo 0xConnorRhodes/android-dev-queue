@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,8 +44,6 @@ fun SettingsScreen(
     onTestConnection: suspend (AppSettings) -> List<String> = { emptyList() },
     pendingImportUri: String? = null,
     settingsStore: SettingsStore? = null,
-    notifyEnabled: Boolean = true,
-    onSetNotifyEnabled: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var queueUrl by remember { mutableStateOf(settings.queueBaseUrl) }
@@ -163,33 +160,5 @@ fun SettingsScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("settings-zai-url"),
         )
-        // Session notifications toggle: applies on tap, no Save.
-        // The whole row is clickable (the e2e drives it by the
-        // label text; the switch itself is a small target).
-        Text("Notifications", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onSetNotifyEnabled(!notifyEnabled) },
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Session events")
-                Text(
-                    "Finished, needs-input, and escalated pushes. " +
-                        "Off unregisters the push endpoint: the server " +
-                        "stops sending and nothing wakes the app. On " +
-                        "registers the endpoint again.",
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = notifyEnabled,
-                onCheckedChange = onSetNotifyEnabled,
-                modifier = Modifier.testTag("settings-notify-switch"),
-            )
-        }
     }
 }

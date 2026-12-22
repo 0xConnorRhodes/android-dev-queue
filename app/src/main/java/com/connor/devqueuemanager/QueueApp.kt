@@ -13,10 +13,6 @@ class QueueApp : Application() {
     val repo: QueueRepository by lazy { QueueRepository(this, settingsStore) }
 
     companion object {
-        /** True while any activity is started. The queue watcher
-         *  skips posting notifications then: the change is already
-         *  on screen. */
-        @Volatile var inForeground: Boolean = false
 
         fun get(context: Context): QueueApp = context.applicationContext as QueueApp
     }
@@ -45,13 +41,11 @@ class QueueApp : Application() {
         // design: the endpoint is undocumented).
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                inForeground = true
                 // Queue state + GLM quota, one fetch each per trigger.
                 repo.refreshAll()
             }
 
             override fun onStop(owner: LifecycleOwner) {
-                inForeground = false
             }
         })
     }

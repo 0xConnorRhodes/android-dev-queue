@@ -106,9 +106,8 @@ class QueueRepository(
     private val _models = MutableStateFlow<List<ModelOption>>(emptyList())
     val models: StateFlow<List<ModelOption>> = _models.asStateFlow()
 
-    /** A session id whose detail the screen should open (a
-     *  notification tap, delivered by MainActivity on cold start and
-     *  onNewIntent). The screen consumes and clears it. */
+    /** A session id whose detail the screen should open.
+     *  The screen consumes and clears it. */
     private val _pendingDetail = MutableStateFlow<String?>(null)
     val pendingDetail: StateFlow<String?> = _pendingDetail.asStateFlow()
 
