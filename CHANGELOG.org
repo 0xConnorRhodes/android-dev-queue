@@ -1,4 +1,4 @@
-* Notifications removed, and the app now runs on Android 7 (API 24)
+* Notifications removed, and the app now runs on Android 7 (API 24) (v56)
 
 Session notifications are gone entirely. The app no longer
 registers with a push distributor, holds no push endpoint, asks
