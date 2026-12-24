@@ -90,15 +90,15 @@ simple scalar fields keyed by stable names.
 
 <2026-12-18 Fri>
 
-An audit asked whether the GLM usage gauge could show Connor's data
-from anything baked into the app. It cannot: the released v50 APK was
+An audit checked whether the GLM usage gauge depends on anything baked
+into the app for its data. It does not: the released v50 APK was
 binary-grepped clean (no private host, no key-like literals; the only
 URL string is the public api.z.ai monitor endpoint, which is the
 documented default for the optional quota key), the git history is
 clean, and the server side was probed live: the queue page redirects
 to Authelia, every api route answers 401 without the viewer key,
 CouchDB answers 401, and the Z.ai endpoint rejects invalid keys with
-an in-body error and no data. The usage Connor saw on a reinstalled
+an in-body error and no data. The usage visible on a reinstalled
 app came from app-private settings persisting across the update
 (same applicationId), not from anything shipped.
 
@@ -293,7 +293,7 @@ a silent baseline, and nothing re-notifies for the same fact.
 Tapping a notification opens that session's detail screen
 (the id rides as an intent extra, handled on cold start and
 onNewIntent). Notifications are suppressed while the app is in
-the foreground. POST_NOTIFICATIONS is requested on first open;
+the foreground. The POST_NOTIFICATIONS prompt appears on first open;
 the e2e DQ_LAUNCH pre-grants it (reminders convention).
 
 Server side, the server's clean() now carries the native fields and
