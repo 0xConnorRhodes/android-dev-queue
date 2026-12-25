@@ -438,7 +438,8 @@ fun QueueList(
                     "work is not done and they resume at the reset, so they keep " +
                     "their queue slot. Failed means the session failed; it stays " +
                     "here until it is closed or retried. Finished means the work " +
-                    "is complete. Reviewed means it has been checked over. " +
+                    "is complete; the reviewing agent's recorded review closes " +
+                    "it. Reviewed is an optional operator mark. " +
                     "Settled sessions are not shown.",
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
@@ -1035,8 +1036,10 @@ private fun ControlsCard(state: QueueState, actions: QueueActions,
  *  the brief collapsed below it; then the needs-input question,
  *  the escalation flag, the manager's review rounds and log, and
  *  the host run log. Opened by tapping a card's description block
- * . The reviewed flow is unchanged:
- *  Mark reviewed / Unreview POST the same actions as the cards. */
+ * . Mark reviewed / Unreview POST the same actions as the cards;
+ *  the mark is an optional operator override, never the close
+ *  trigger: the daemon closes a finished record on the reviewing
+ *  agent's recorded review (agent_review on the record). */
 @Composable
 fun SessionDetail(
     s: Session,

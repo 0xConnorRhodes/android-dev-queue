@@ -1,3 +1,13 @@
+* Finished sessions close on the reviewing agent's recorded review; Reviewed is an optional mark
+<2026-12-25 Fri>
+
+The queue daemon closes a finished record on the reviewing
+agent's recorded review (the agent-review verb writes it on the
+queue record). The Reviewed mark in this app stays as an
+optional operator override and audit signal; nothing waits on
+it. The section note and the session detail describe the mark
+that way instead of presenting it as the required step.
+
 * Test connection no longer freezes the app, and refresh cannot stall on a stuck fetch (v57)
 
 The settings Test connection ran its network calls on the screen thread, so a slow server handshake froze the whole app until Android reported it unresponsive. The test now runs off the UI thread with a time bound, and a failure shows the raw error.
