@@ -52,6 +52,16 @@ def now():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+def closeout_unarranged(doc):
+    """Mirrors queuelib.closeout_unarranged: a closed record with a
+    thread and neither closeout flag was closed by a thinner write,
+    and its skipped closeout is arranged by a second close."""
+    return (doc.get("state") == "closed"
+            and bool(doc.get("thread_id"))
+            and doc.get("failed_closeout_done") is None
+            and doc.get("reviewed_closeout_done") is None)
+
+
 class Backend:
     def __init__(self):
         self.target = 3
@@ -121,14 +131,28 @@ class Backend:
                 doc["display_label"] = ""
         elif action == "close":
             # Mirrors the real close route (can_close /
-            # apply_close): Failed records only, state closed +
-            # settled, so the record leaves every section. The
-            # settled thread ids are recorded for scenario checks.
-            if doc["display_section"] != "failed":
+            # apply_close): close works for every record the
+            # display rules show in the Failed or Finished
+            # sections — Reviewed is the reviewed subset of
+            # Finished (reviewed_at set, state finished or
+            # already closed by the reviewed close) — plus the
+            # closeout_unarranged repair case. The close stamps
+            # thread_settled and arranges the closeout, so the
+            # record leaves every section at once. A settled
+            # record is hidden and not closable again through
+            # the section rule; queued and running records
+            # refuse; a closed record still tracking a live
+            # thread shows as running and refuses. The settled
+            # thread ids are recorded for scenario checks.
+            repair = closeout_unarranged(doc)
+            if doc["display_section"] not in ("failed", "finished") \
+                    and not repair:
                 return 409, {"error": f"cannot close a session in state {state}"}
             doc["state"] = "closed"
             doc["display_section"] = "hidden"
             doc["display_label"] = ""
+            doc["thread_settled"] = True
+            doc["failed_closeout_done"] = False
             if doc.get("thread_id"):
                 self.settled_threads.append(doc["thread_id"])
         elif action == "cancel":
