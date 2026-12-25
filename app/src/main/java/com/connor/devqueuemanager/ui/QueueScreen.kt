@@ -106,6 +106,7 @@ import com.connor.devqueuemanager.ui.theme.DevQueueTheme
 import com.connor.devqueuemanager.ui.theme.warnBg
 import com.connor.devqueuemanager.ui.theme.warnBorder
 import com.connor.devqueuemanager.ui.theme.warnText
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
 /** Everything the screen can ask the backend to do. Kept as an interface so
@@ -127,9 +128,9 @@ interface QueueActions {
     fun setDefaultModel(model: String)
     fun startNow(id: String)
     fun answer(id: String, answer: String)
-    fun clearFailed(ids: List<String>)
-    fun clearFinished(ids: List<String>)
-    fun clearReviewed(ids: List<String>)
+    /** One bulk call for the whole section ("failed" | "finished" |
+     *  "reviewed"); the server picks the records. */
+    fun clearSection(section: String)
 }
 
 @Composable
@@ -139,6 +140,7 @@ fun QueueScreen(
     errors: SharedFlow<String>,
     actions: QueueActions,
     models: List<ModelOption> = emptyList(),
+    messages: SharedFlow<String> = MutableSharedFlow(),
     openSessionId: String? = null,
     onOpenSessionConsumed: () -> Unit = {},
     settings: AppSettings = AppSettings(queueBaseUrl = "https://queue.example.com", queueApiKey = "key"),
@@ -170,6 +172,10 @@ fun QueueScreen(
         // Raw error text straight from the API / network stack, the same
         // content the web page alert()s. No friendly rewriting.
         errors.collect { snackbar.showSnackbar(it) }
+    }
+    LaunchedEffect(Unit) {
+        // Non-error outcomes (bulk clear closed/skipped counts).
+        messages.collect { snackbar.showSnackbar(it) }
     }
     // Scaffold's default systemBars insets pad the viewport (status bar
     // top, navigation bar bottom) OUTSIDE the scroll container, so scrolled
@@ -400,12 +406,7 @@ fun QueueList(
             onDismiss = { clearSection = null },
             onConfirm = {
                 clearSection = null
-                val ids = sessions.map { it.id }
-                when (section) {
-                    "finished" -> actions.clearFinished(ids)
-                    "reviewed" -> actions.clearReviewed(ids)
-                    else -> actions.clearFailed(ids)
-                }
+                actions.clearSection(section)
             },
         )
     }

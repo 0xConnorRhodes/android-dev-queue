@@ -53,9 +53,7 @@ class SettingsUiTest {
         override fun setDefaultModel(model: String) {}
         override fun startNow(id: String) {}
         override fun answer(id: String, answer: String) {}
-        override fun clearFailed(ids: List<String>) {}
-        override fun clearFinished(ids: List<String>) {}
-        override fun clearReviewed(ids: List<String>) {}
+        override fun clearSection(section: String) {}
     }
 
     private fun setContent(

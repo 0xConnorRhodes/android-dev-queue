@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # dev_queue_manager clear-failed: long-pressing the Failed header
 # opens a confirmation dialog; Cancel leaves every failed record
-# untouched, Clear settles and closes them all (looping the
-# per-record close route on the LOCAL API double, never the
-# production queue) so the Failed section disappears, while other
-# sections stay put. One failed record has no thread id at all:
-# a thread already gone still closes.
+# untouched, Clear settles and closes them all (ONE bulk POST
+# api/sessions/clear on the LOCAL API double, never the production
+# queue) so the Failed section disappears, while other sections stay
+# put. One failed record has no thread id at all: a thread already
+# gone still closes.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 

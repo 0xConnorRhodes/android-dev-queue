@@ -65,6 +65,18 @@ class QueueApi(
         call("api/sessions/${Uri.encode(id)}/$action", JSONObject())
     }
 
+    /** POST api/sessions/clear {section}: one call closes every record
+     *  the display rules show in the section ("failed" | "finished" |
+     *  "reviewed"). The server selects the records itself from the same
+     *  display rules /api/state uses — the client sends no id list —
+     *  and returns the counts raw: records the close guard refuses are
+     *  skipped and counted with reasons. Throws [ApiException] on any
+     *  non-2xx with the server's own text. */
+    fun clearSection(section: String): ClearResult {
+        val body = JSONObject().put("section", section)
+        return ClearResult.parse(call("api/sessions/clear", body))
+    }
+
     /** POST api/sessions/<id>/answer {answer}: records the user's
      *  answer to the session's pending needs-input question. The
      *  server moves the pair into the record's input_history and

@@ -6,7 +6,7 @@ import com.connor.devqueuemanager.data.badgesFor
 import com.connor.devqueuemanager.data.backendLabelFor
 import com.connor.devqueuemanager.data.modelLabelFor
 import com.connor.devqueuemanager.data.sessionIdLine
-import com.connor.devqueuemanager.data.clearSessionsByClosing
+import com.connor.devqueuemanager.data.ClearResult
 import com.connor.devqueuemanager.data.parseNativeTarget
 import com.connor.devqueuemanager.data.parseTarget
 import org.junit.Assert.assertEquals
@@ -241,16 +241,29 @@ class QueueStateTest {
     }
 
     @Test
-    fun clearFailedContinuesPastFailures() {
-        val errors = mutableListOf<String>()
-        val closed = clearSessionsByClosing(listOf("a", "b", "c"),
-            close = { id -> if (id == "b") throw RuntimeException("HTTP 409: boom") },
-            onError = { errors.add(it) })
-        assertEquals(listOf("a", "c"), closed)
-        assertEquals(listOf("HTTP 409: boom"), errors)
-        assertEquals(emptyList<String>(), clearSessionsByClosing(emptyList(),
-            close = { throw RuntimeException("must not run") },
-            onError = { errors.add(it) }))
+    fun clearResultParsesCountsAndSkipReasons() {
+        val full = ClearResult.parse(
+            """{"section": "finished", "closed": 290, "skipped": 2,
+               "skip_reasons": {"guard refused: displays as running": 2}}""".trimIndent(),
+        )
+        assertEquals("finished", full.section)
+        assertEquals(290, full.closed)
+        assertEquals(2, full.skipped)
+        assertEquals(
+            "clear finished: closed 290, skipped 2 " +
+                "(guard refused: displays as running ×2)",
+            "clear ${full.section}: ${full.outcome()}",
+        )
+        val bare = ClearResult.parse(
+            """{"section": "failed", "closed": 3, "skipped": 0,
+               "skip_reasons": {}}""".trimIndent(),
+        )
+        assertEquals("clear failed: closed 3", "clear ${bare.section}: ${bare.outcome()}")
+        // A bare 200 body without the count fields still parses.
+        val empty = ClearResult.parse("{}")
+        assertEquals(0, empty.closed)
+        assertEquals(0, empty.skipped)
+        assertEquals(emptyMap<String, Int>(), empty.skipReasons)
     }
 
     @Test

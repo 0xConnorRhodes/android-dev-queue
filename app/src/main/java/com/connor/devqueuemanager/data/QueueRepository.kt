@@ -59,6 +59,7 @@ class QueueRepository(
     private val settingsStore: SettingsStore,
     private val callTimeoutSeconds: Long = 15,
 ) {
+    private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refreshMutex = Mutex()
     private val quotaMutex = Mutex()
@@ -120,6 +121,12 @@ class QueueRepository(
      *  the snackbar text. Not sanitized anywhere. */
     private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val errors: SharedFlow<String> = _errors.asSharedFlow()
+
+    /** Non-error outcomes (the bulk clear's closed/skipped counts) -
+     *  the same snackbar, distinct from [errors] so the screen stays
+     *  free to style them apart later. */
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     init {
         scope.launch {
@@ -395,20 +402,27 @@ class QueueRepository(
     fun park(id: String) = act { queueApi().sessionAction(id, "park") }
     fun resume(id: String) = act { queueApi().sessionAction(id, "resume") }
     fun cancel(id: String) = act { queueApi().sessionAction(id, "cancel") }
-    /** Bulk clear of a settled group (Failed/Finished/Reviewed): loop
-     *  the per-record close (no bulk endpoint), continue past failures
-     *  with each raw error emitted, then refresh once at the end. */
-    fun clearFailed(ids: List<String>) = clearByClosing(ids)
-    fun clearFinished(ids: List<String>) = clearByClosing(ids)
-    fun clearReviewed(ids: List<String>) = clearByClosing(ids)
-
-    private fun clearByClosing(ids: List<String>) {
+    /** Bulk clear of a settled section (Failed/Finished/Reviewed): ONE
+     *  POST api/sessions/clear for the whole section — the server picks
+     *  the records from the same display rules /api/state uses, the
+     *  client sends no id list — then one refresh. The outcome (closed
+     *  count, skipped counts + reasons, or the raw error) lands in the
+     *  snackbar and in the clear diagnostics log; the per-record close
+     *  stays for single-record actions. */
+    fun clearSection(section: String) {
         if (!queueConfigured()) return
         scope.launch {
-            refreshMutex.withLock {
-                clearSessionsByClosing(ids,
-                    close = { queueApi().sessionAction(it, "close") },
-                    onError = { _errors.tryEmit(it) })
+            refreshMutex.withLock { // keep the clear off a concurrent refresh's heel
+                try {
+                    val result = queueApi().clearSection(section)
+                    val line = "clear $section: ${result.outcome()}"
+                    ClearDiagnostics.append(appContext, line)
+                    _messages.tryEmit(line)
+                } catch (e: Exception) {
+                    val raw = e.message ?: e.toString()
+                    ClearDiagnostics.append(appContext, "clear $section FAILED: $raw")
+                    _errors.tryEmit(raw)
+                }
             }
             refresh()
         }

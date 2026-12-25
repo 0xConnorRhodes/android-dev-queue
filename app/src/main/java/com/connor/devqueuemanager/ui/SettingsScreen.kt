@@ -1,5 +1,6 @@
 package com.connor.devqueuemanager.ui
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,12 +24,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.connor.devqueuemanager.data.AppSettings
+import com.connor.devqueuemanager.data.ClearDiagnostics
 import com.connor.devqueuemanager.data.SettingsStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The server settings form: queue base URL, viewer key, and the
  *  optional Z.ai quota key + endpoint. Values persist app-private and
@@ -160,5 +165,35 @@ fun SettingsScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("settings-zai-url"),
         )
+        ShareDiagnosticsRow()
     }
+}
+
+/** Share diagnostics: sends the clear-event log's text (one line per
+ *  bulk clear, raw server errors included) through the system share
+ *  sheet, so a failed clear on the phone can be passed back verbatim.
+ *  The file read runs off the UI thread. */
+@Composable
+private fun ShareDiagnosticsRow() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
+    Button(
+        onClick = {
+            sharing = true
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    ClearDiagnostics.readAll(context)
+                }
+                sharing = false
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "dev queue clear diagnostics")
+                    .putExtra(Intent.EXTRA_TEXT, text)
+                context.startActivity(Intent.createChooser(send, "Share diagnostics"))
+            }
+        },
+        enabled = !sharing,
+        modifier = Modifier.fillMaxWidth().testTag("settings-share-diagnostics"),
+    ) { Text("Share diagnostics") }
 }

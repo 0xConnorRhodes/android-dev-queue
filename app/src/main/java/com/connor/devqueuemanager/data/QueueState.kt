@@ -351,25 +351,41 @@ data class QueueState(
     }
 }
 
-/** Bulk-clear a settled group (Failed/Finished/Reviewed): close every
- *  id in order, continue past individual failures, and report each
- *  failure's raw text through [onError]. Returns the ids that closed
- *  successfully. */
-fun clearSessionsByClosing(
-    ids: List<String>,
-    close: (String) -> Unit,
-    onError: (String) -> Unit,
-): List<String> {
-    val closed = mutableListOf<String>()
-    for (id in ids) {
-        try {
-            close(id)
-            closed.add(id)
-        } catch (e: Exception) {
-            onError(e.message ?: e.toString())
+/** The bulk clear endpoint's response: POST api/sessions/clear.
+ *  The server picks the records from the display rules and closes
+ *  them; records its close guard refuses come back skipped, counted
+ *  per reason, with the reason strings verbatim (they are server
+ *  text and stay server text). */
+data class ClearResult(
+    val section: String,
+    val closed: Int,
+    val skipped: Int,
+    val skipReasons: Map<String, Int>,
+) {
+    /** The one-line outcome the snackbar shows and the diagnostics
+     *  log records: counts, and any skipped reasons verbatim. */
+    fun outcome(): String {
+        val base = "closed $closed"
+        if (skipped == 0) return base
+        val reasons = skipReasons.entries.joinToString(", ") { (reason, n) -> "$reason ×$n" }
+        return "$base, skipped $skipped ($reasons)"
+    }
+
+    companion object {
+        fun parse(raw: String): ClearResult {
+            val o = JSONObject(raw)
+            val reasons = LinkedHashMap<String, Int>()
+            o.optJSONObject("skip_reasons")?.let { r ->
+                for (key in r.keys()) reasons[key] = r.optInt(key)
+            }
+            return ClearResult(
+                section = o.optString("section"),
+                closed = o.optInt("closed"),
+                skipped = o.optInt("skipped"),
+                skipReasons = reasons,
+            )
         }
     }
-    return closed
 }
 
 /** The target input lives in the UI as text; parse + range check together.

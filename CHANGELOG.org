@@ -1,3 +1,23 @@
+* One bulk call clears a section; clear events land in a shareable log
+<2026-12-25 Fri>
+
+The Finished, Reviewed, and Failed long-press clear now sends one
+POST api/sessions/clear for the whole section instead of one close
+call per record. The server picks the records itself from the same
+display rules the state listing uses, so a section of a few hundred
+records clears in one request and one refresh instead of hundreds of
+sequential calls, and the section count drops at once. The snackbar
+shows the outcome: the closed count, plus skipped counts with the
+server's own reason strings when its close guard refuses a record.
+A failure still surfaces the raw server error. Single-record close
+actions are unchanged.
+
+Every bulk clear appends one line to a local clear-event log:
+timestamp, section, closed and skipped counts, or the raw error on
+failure. A Share diagnostics action in Settings sends that log as
+text, so a failed clear on the phone can be shared back verbatim.
+Nothing else is logged.
+
 * Long-press the Finished and Reviewed headers to clear every session in the section (v60)
 <2026-12-25 Fri>
 

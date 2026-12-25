@@ -17,6 +17,7 @@ class QueueViewModel(app: Application) : AndroidViewModel(app), QueueActions {
     val quota: StateFlow<QuotaUiState> = repo.quota
     val models: StateFlow<List<ModelOption>> = repo.models
     val errors: SharedFlow<String> = repo.errors
+    val messages: SharedFlow<String> = repo.messages
     val pendingDetail: StateFlow<String?> = repo.pendingDetail
 
     fun clearPendingDetail() = repo.clearPendingDetail()
@@ -42,7 +43,5 @@ class QueueViewModel(app: Application) : AndroidViewModel(app), QueueActions {
     override fun setDefaultModel(model: String) = repo.setDefaultModel(model)
     override fun startNow(id: String) = repo.startNow(id)
     override fun answer(id: String, answer: String) = repo.answer(id, answer)
-    override fun clearFailed(ids: List<String>) = repo.clearFailed(ids)
-    override fun clearFinished(ids: List<String>) = repo.clearFinished(ids)
-    override fun clearReviewed(ids: List<String>) = repo.clearReviewed(ids)
+    override fun clearSection(section: String) = repo.clearSection(section)
 }

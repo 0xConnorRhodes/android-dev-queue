@@ -2,13 +2,12 @@
 # dev_queue_manager clear-finished-reviewed: long-pressing the Finished
 # or Reviewed header opens the confirmation dialog for that section;
 # Cancel leaves every record untouched, Clear settles and hides them
-# (looping the per-record close route on the LOCAL API double, never
-# the production queue) so the section empties, while the other
-# sections stay put. Covers both record shapes the daemon's close
-# now accepts: finished plain / reviewed in state finished, and
-# reviewed already closed by the reviewed close (reviewed_closeout_done
-# set). One record carries no thread id: a thread already gone still
-# closes.
+# (ONE bulk POST api/sessions/clear on the LOCAL API double, never the
+# production queue) so the section empties, while the other sections
+# stay put. Covers both record shapes the daemon's close now accepts:
+# finished plain / reviewed in state finished, and reviewed already
+# closed by the reviewed close (reviewed_closeout_done set). One record
+# carries no thread id: a thread already gone still closes.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 

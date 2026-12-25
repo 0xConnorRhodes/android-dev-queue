@@ -70,6 +70,8 @@ class Backend:
         self.token_reset = None
         self.sessions = {}  # id -> clean-shaped dict (insertion ordered)
         self.settled_threads = []  # thread ids the close action settled
+        self.clear_requests = []  # one entry per POST api/sessions/clear
+        self.close_count = 0  # per-record close POSTs (single actions)
         self.push_devices = {}  # device id -> UnifiedPush endpoint
 
     # ---- shaping (mirrors app.py state()) ----
@@ -99,6 +101,63 @@ class Backend:
 
     def get(self, sid):
         return self.sessions.get(sid)
+
+    def apply_close(self, doc):
+        # Mirrors the server's apply_close: the record's own close
+        # bookkeeping (state closed, thread_settled hiding it from
+        # every section at once, the closeout flag the daemon owes).
+        # The daemon's settle is server-side; the double only stamps
+        # the record and records the settled thread for scenario checks.
+        doc["state"] = "closed"
+        doc["display_section"] = "hidden"
+        doc["display_label"] = ""
+        doc["thread_settled"] = True
+        doc["failed_closeout_done"] = False
+        if doc.get("thread_id"):
+            self.settled_threads.append(doc["thread_id"])
+
+    # ---- bulk clear (mirrors the real POST api/sessions/clear) ----
+    CLEAR_SECTIONS = ("failed", "finished", "reviewed")
+
+    def clear_section(self, section):
+        """One call closes every record the display rules show in the
+        section. The server selects the records itself from the same
+        display rules api/state uses (the client sends no id list),
+        then applies the close guard per record: a record the guard
+        refuses is skipped and counted with its reason, never closed
+        out from under live work. Exactly one clear request is what
+        the bulk-clear scenario asserts: the per-record loop this
+        endpoint replaced is the bug it exists to catch."""
+        self.clear_requests.append({"section": section})
+        if section not in self.CLEAR_SECTIONS:
+            return 400, {"error": "section must be one of: "
+                                 + ", ".join(self.CLEAR_SECTIONS)}
+        selected = []
+        for doc in self.sessions.values():
+            ds = doc["display_section"]
+            if section == "failed" and ds == "failed":
+                selected.append(doc)
+            elif section == "finished" and ds == "finished" \
+                    and not doc.get("reviewed_at"):
+                selected.append(doc)
+            elif section == "reviewed" and ds == "finished" \
+                    and doc.get("reviewed_at"):
+                selected.append(doc)
+        closed = 0
+        skip_reasons = {}
+        for doc in selected:
+            repair = closeout_unarranged(doc)
+            if doc["display_section"] not in ("failed", "finished") \
+                    and not repair:
+                shows_as = doc.get("display_label") or doc["display_section"]
+                reason = f"guard refused: displays as {shows_as}"
+                skip_reasons[reason] = skip_reasons.get(reason, 0) + 1
+                continue
+            self.apply_close(doc)
+            closed += 1
+        return 200, {"section": section, "closed": closed,
+                     "skipped": sum(skip_reasons.values()),
+                     "skip_reasons": skip_reasons}
 
     # ---- action guards (mirrors the server guards) ----
     def apply(self, sid, action, body):
@@ -148,13 +207,7 @@ class Backend:
             if doc["display_section"] not in ("failed", "finished") \
                     and not repair:
                 return 409, {"error": f"cannot close a session in state {state}"}
-            doc["state"] = "closed"
-            doc["display_section"] = "hidden"
-            doc["display_label"] = ""
-            doc["thread_settled"] = True
-            doc["failed_closeout_done"] = False
-            if doc.get("thread_id"):
-                self.settled_threads.append(doc["thread_id"])
+            self.apply_close(doc)
         elif action == "cancel":
             if state != "queued":
                 return 409, {"error": f"cannot cancel a session in state {state}"}
@@ -325,6 +378,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"state": BACKEND.state(),
                              "sessions": list(BACKEND.sessions.values()),
                              "settled_threads": BACKEND.settled_threads,
+                             "clear_requests": BACKEND.clear_requests,
+                             "close_count": BACKEND.close_count,
                              "push_devices": BACKEND.push_devices,
                              "quota": QUOTA})
         elif path == MOUNT + "api/models":
@@ -407,6 +462,15 @@ class Handler(BaseHTTPRequestHandler):
             if not self._authorized():
                 return
             self._send(200, BACKEND.reorder(body.get("order") or []))
+        elif path == MOUNT + "api/sessions/clear":
+            # Bulk clear: exact route, matched BEFORE the per-record
+            # sessions/<id>/<action> branch below (the old loop hit
+            # that branch once per id; this endpoint takes the whole
+            # section in one request).
+            if not self._authorized():
+                return
+            code, payload = BACKEND.clear_section(body.get("section"))
+            self._send(code, payload)
         elif path.startswith(MOUNT + "api/sessions/"):
             if not self._authorized():
                 return
@@ -415,6 +479,8 @@ class Handler(BaseHTTPRequestHandler):
             if action == "move":
                 code, payload = BACKEND.move(sid, body.get("direction"))
             else:
+                if action == "close":
+                    BACKEND.close_count += 1
                 code, payload = BACKEND.apply(sid, action, body)
             self._send(code, payload)
         else:

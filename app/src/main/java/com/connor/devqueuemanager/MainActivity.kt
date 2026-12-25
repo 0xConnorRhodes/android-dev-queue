@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
                         ui = vm.ui.collectAsStateWithLifecycle().value,
                         quota = vm.quota.collectAsStateWithLifecycle().value,
                         errors = vm.errors,
+                        messages = vm.messages,
                         models = vm.models.collectAsStateWithLifecycle().value,
                         actions = vm,
                         openSessionId = vm.pendingDetail.collectAsStateWithLifecycle().value,

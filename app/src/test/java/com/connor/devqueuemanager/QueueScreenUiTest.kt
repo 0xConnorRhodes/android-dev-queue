@@ -116,9 +116,7 @@ class QueueScreenUiTest {
         override fun setDefaultModel(model: String) { calls.add("defaultModel:$model") }
         override fun startNow(id: String) { calls.add("start:$id") }
         override fun answer(id: String, answer: String) { calls.add("answer:$id:$answer") }
-        override fun clearFailed(ids: List<String>) { calls.add("clearFailed:$ids") }
-        override fun clearFinished(ids: List<String>) { calls.add("clearFinished:$ids") }
-        override fun clearReviewed(ids: List<String>) { calls.add("clearReviewed:$ids") }
+        override fun clearSection(section: String) { calls.add("clearSection:$section") }
     }
 
     private fun state(
@@ -434,12 +432,12 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         assertTrue(!exists("Clear failed sessions?"))
         assertTrue(actions.calls.isEmpty())
-        // Confirm: every failed id is cleared, in list order.
+        // Confirm: one bulk clear call names the section, ids stay local.
         rule.onNodeWithTag("section-header-Failed").performTouchInput { longClick() }
         rule.waitForIdle()
         rule.onNodeWithText("Clear").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("clearFailed:[x1, x2]"), actions.calls)
+        assertEquals(listOf("clearSection:failed"), actions.calls)
     }
 
     @Test
@@ -469,12 +467,12 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         assertTrue(!exists("Clear finished sessions?"))
         assertTrue(actions.calls.isEmpty())
-        // Confirm: every finished id is cleared, in list order.
+        // Confirm: one bulk clear call names the section, ids stay local.
         rule.onNodeWithTag("section-header-Finished").performTouchInput { longClick() }
         rule.waitForIdle()
         rule.onNodeWithText("Clear").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("clearFinished:[f1, f2]"), actions.calls)
+        assertEquals(listOf("clearSection:finished"), actions.calls)
     }
 
     @Test
@@ -503,12 +501,12 @@ class QueueScreenUiTest {
         rule.waitForIdle()
         assertTrue(!exists("Clear reviewed sessions?"))
         assertTrue(actions.calls.isEmpty())
-        // Confirm: every reviewed id is cleared, in list order.
+        // Confirm: one bulk clear call names the section, ids stay local.
         rule.onNodeWithTag("section-header-Reviewed").performTouchInput { longClick() }
         rule.waitForIdle()
         rule.onNodeWithText("Clear").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("clearReviewed:[v1, v2]"), actions.calls)
+        assertEquals(listOf("clearSection:reviewed"), actions.calls)
     }
 
     @Test
