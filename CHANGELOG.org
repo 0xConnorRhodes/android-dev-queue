@@ -1,4 +1,4 @@
-* Long-press the Finished and Reviewed headers to clear every session in the section (v59)
+* Long-press the Finished and Reviewed headers to clear every session in the section (v60)
 <2026-12-25 Fri>
 
 The Failed section header's long-press clear-all now has
