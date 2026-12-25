@@ -1,4 +1,4 @@
-* Finished sessions close on the reviewing agent's recorded review; Reviewed is an optional mark
+* Finished sessions close on the reviewing agent's recorded review; Reviewed is an optional mark (v58)
 <2026-12-25 Fri>
 
 The queue daemon closes a finished record on the reviewing
