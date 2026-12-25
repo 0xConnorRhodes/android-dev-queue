@@ -395,14 +395,18 @@ class QueueRepository(
     fun park(id: String) = act { queueApi().sessionAction(id, "park") }
     fun resume(id: String) = act { queueApi().sessionAction(id, "resume") }
     fun cancel(id: String) = act { queueApi().sessionAction(id, "cancel") }
-    /** Bulk clear of the Failed group: loop the per-record close
-     *  (no bulk endpoint), continue past failures with each raw
-     *  error emitted, then refresh once at the end. */
-    fun clearFailed(ids: List<String>) {
+    /** Bulk clear of a settled group (Failed/Finished/Reviewed): loop
+     *  the per-record close (no bulk endpoint), continue past failures
+     *  with each raw error emitted, then refresh once at the end. */
+    fun clearFailed(ids: List<String>) = clearByClosing(ids)
+    fun clearFinished(ids: List<String>) = clearByClosing(ids)
+    fun clearReviewed(ids: List<String>) = clearByClosing(ids)
+
+    private fun clearByClosing(ids: List<String>) {
         if (!queueConfigured()) return
         scope.launch {
             refreshMutex.withLock {
-                clearFailedSessions(ids,
+                clearSessionsByClosing(ids,
                     close = { queueApi().sessionAction(it, "close") },
                     onError = { _errors.tryEmit(it) })
             }

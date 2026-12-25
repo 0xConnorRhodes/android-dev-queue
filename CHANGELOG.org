@@ -1,3 +1,15 @@
+* Long-press the Finished and Reviewed headers to clear every session in the section
+<2026-12-25 Fri>
+
+The Failed section header's long-press clear-all now has
+siblings. Long-pressing the Finished header opens the same
+confirmation dialog for finished sessions, and long-pressing the
+Reviewed header does the same for reviewed ones. Confirming
+settles every session in the section through the same close path
+and removes the records; Cancel leaves the list untouched. A
+plain tap still folds or unfolds the section, and the Failed
+header is unchanged.
+
 * Finished sessions close on the reviewing agent's recorded review; Reviewed is an optional mark (v58)
 <2026-12-25 Fri>
 

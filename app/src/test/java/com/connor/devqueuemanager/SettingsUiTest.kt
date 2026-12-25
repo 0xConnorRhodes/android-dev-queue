@@ -54,6 +54,8 @@ class SettingsUiTest {
         override fun startNow(id: String) {}
         override fun answer(id: String, answer: String) {}
         override fun clearFailed(ids: List<String>) {}
+        override fun clearFinished(ids: List<String>) {}
+        override fun clearReviewed(ids: List<String>) {}
     }
 
     private fun setContent(

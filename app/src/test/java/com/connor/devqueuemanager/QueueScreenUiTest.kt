@@ -117,6 +117,8 @@ class QueueScreenUiTest {
         override fun startNow(id: String) { calls.add("start:$id") }
         override fun answer(id: String, answer: String) { calls.add("answer:$id:$answer") }
         override fun clearFailed(ids: List<String>) { calls.add("clearFailed:$ids") }
+        override fun clearFinished(ids: List<String>) { calls.add("clearFinished:$ids") }
+        override fun clearReviewed(ids: List<String>) { calls.add("clearReviewed:$ids") }
     }
 
     private fun state(
@@ -438,6 +440,75 @@ class QueueScreenUiTest {
         rule.onNodeWithText("Clear").performClick()
         rule.waitForIdle()
         assertEquals(listOf("clearFailed:[x1, x2]"), actions.calls)
+    }
+
+    @Test
+    fun longPressFinishedHeaderClearDialogCancelAndConfirm() {
+        val actions = setContent(QueueUiState.Ready(state(
+            finished = listOf(
+                session("f1", "Gamma done", section = "finished",
+                    finishedAt = "2026-11-24T10:00:00Z"),
+                session("f2", "Eta done", section = "finished",
+                    finishedAt = "2026-11-24T10:05:00Z"),
+            ),
+        )))
+        // A plain tap keeps the fold behavior: no dialog, section folds.
+        scrollTo("Gamma done")
+        rule.onNodeWithTag("section-header-Finished").performClick()
+        rule.waitForIdle()
+        assertTrue(!exists("Clear finished sessions?"))
+        assertTrue(!exists("Gamma done"))
+        assertTrue(actions.calls.isEmpty())
+        // Long-press Finished: dialog says how many and what clearing does.
+        rule.onNodeWithTag("section-header-Finished").performTouchInput { longClick() }
+        rule.waitForIdle()
+        assertTrue(exists("Clear finished sessions?"))
+        assertTrue(exists("Clear 2 finished sessions? Clearing settles their dev sessions and removes the records from the list."))
+        // Cancel: nothing changes.
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertTrue(!exists("Clear finished sessions?"))
+        assertTrue(actions.calls.isEmpty())
+        // Confirm: every finished id is cleared, in list order.
+        rule.onNodeWithTag("section-header-Finished").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Clear").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("clearFinished:[f1, f2]"), actions.calls)
+    }
+
+    @Test
+    fun longPressReviewedHeaderClearDialogCancelAndConfirm() {
+        val actions = setContent(QueueUiState.Ready(state(
+            reviewed = listOf(
+                session("v1", "Delta checked", section = "finished"),
+                session("v2", "Theta checked", section = "finished"),
+            ),
+        )))
+        // Reviewed starts collapsed: a plain tap expands it, no dialog.
+        scrollTo("Reviewed")
+        rule.onNodeWithTag("section-header-Reviewed").performClick()
+        rule.waitForIdle()
+        assertTrue(!exists("Clear reviewed sessions?"))
+        scrollTo("Delta checked")
+        assertTrue(exists("Delta checked"))
+        assertTrue(actions.calls.isEmpty())
+        // Long-press Reviewed: dialog says how many and what clearing does.
+        rule.onNodeWithTag("section-header-Reviewed").performTouchInput { longClick() }
+        rule.waitForIdle()
+        assertTrue(exists("Clear reviewed sessions?"))
+        assertTrue(exists("Clear 2 reviewed sessions? Clearing settles their dev sessions and removes the records from the list."))
+        // Cancel: nothing changes.
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertTrue(!exists("Clear reviewed sessions?"))
+        assertTrue(actions.calls.isEmpty())
+        // Confirm: every reviewed id is cleared, in list order.
+        rule.onNodeWithTag("section-header-Reviewed").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Clear").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("clearReviewed:[v1, v2]"), actions.calls)
     }
 
     @Test

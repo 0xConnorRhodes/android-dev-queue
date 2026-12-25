@@ -6,7 +6,7 @@ import com.connor.devqueuemanager.data.badgesFor
 import com.connor.devqueuemanager.data.backendLabelFor
 import com.connor.devqueuemanager.data.modelLabelFor
 import com.connor.devqueuemanager.data.sessionIdLine
-import com.connor.devqueuemanager.data.clearFailedSessions
+import com.connor.devqueuemanager.data.clearSessionsByClosing
 import com.connor.devqueuemanager.data.parseNativeTarget
 import com.connor.devqueuemanager.data.parseTarget
 import org.junit.Assert.assertEquals
@@ -243,12 +243,12 @@ class QueueStateTest {
     @Test
     fun clearFailedContinuesPastFailures() {
         val errors = mutableListOf<String>()
-        val closed = clearFailedSessions(listOf("a", "b", "c"),
+        val closed = clearSessionsByClosing(listOf("a", "b", "c"),
             close = { id -> if (id == "b") throw RuntimeException("HTTP 409: boom") },
             onError = { errors.add(it) })
         assertEquals(listOf("a", "c"), closed)
         assertEquals(listOf("HTTP 409: boom"), errors)
-        assertEquals(emptyList<String>(), clearFailedSessions(emptyList(),
+        assertEquals(emptyList<String>(), clearSessionsByClosing(emptyList(),
             close = { throw RuntimeException("must not run") },
             onError = { errors.add(it) }))
     }

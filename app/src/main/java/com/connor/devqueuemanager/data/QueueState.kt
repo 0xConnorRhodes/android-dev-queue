@@ -351,10 +351,11 @@ data class QueueState(
     }
 }
 
-/** Bulk-clear the Failed group: close every id in order, continue
- *  past individual failures, and report each failure's raw text
- *  through [onError]. Returns the ids that closed successfully. */
-fun clearFailedSessions(
+/** Bulk-clear a settled group (Failed/Finished/Reviewed): close every
+ *  id in order, continue past individual failures, and report each
+ *  failure's raw text through [onError]. Returns the ids that closed
+ *  successfully. */
+fun clearSessionsByClosing(
     ids: List<String>,
     close: (String) -> Unit,
     onError: (String) -> Unit,

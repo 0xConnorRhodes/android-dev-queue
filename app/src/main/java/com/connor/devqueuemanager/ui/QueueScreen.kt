@@ -101,6 +101,8 @@ import com.connor.devqueuemanager.data.relativeTime
 import com.connor.devqueuemanager.data.AppSettings
 import com.connor.devqueuemanager.data.SettingsStore
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.tooling.preview.Preview
+import com.connor.devqueuemanager.ui.theme.DevQueueTheme
 import com.connor.devqueuemanager.ui.theme.warnBg
 import com.connor.devqueuemanager.ui.theme.warnBorder
 import com.connor.devqueuemanager.ui.theme.warnText
@@ -126,6 +128,8 @@ interface QueueActions {
     fun startNow(id: String)
     fun answer(id: String, answer: String)
     fun clearFailed(ids: List<String>)
+    fun clearFinished(ids: List<String>)
+    fun clearReviewed(ids: List<String>)
 }
 
 @Composable
@@ -379,28 +383,29 @@ fun QueueList(
     var failedOpen by rememberSaveable { mutableStateOf(false) }
     var finishedOpen by rememberSaveable { mutableStateOf(true) }
     var reviewedOpen by rememberSaveable { mutableStateOf(false) }
-    var clearFailedOpen by remember { mutableStateOf(false) }
+    // Long-press "clear all" state: the lowercase section name while its
+    // confirmation dialog is open, null otherwise. One dialog serves the
+    // three settled sections (Failed/Finished/Reviewed).
+    var clearSection by remember { mutableStateOf<String?>(null) }
 
-    if (clearFailedOpen) {
-        AlertDialog(
-            onDismissRequest = { clearFailedOpen = false },
-            title = { Text("Clear failed sessions?") },
-            text = {
-                Text(
-                    "Clear ${state.failed.size} failed " +
-                        (if (state.failed.size == 1) "session" else "sessions") +
-                        "? Clearing settles their dev sessions and " +
-                        "removes the records from the list.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    clearFailedOpen = false
-                    actions.clearFailed(state.failed.map { it.id })
-                }) { Text("Clear") }
-            },
-            dismissButton = {
-                TextButton(onClick = { clearFailedOpen = false }) { Text("Cancel") }
+    clearSection?.let { section ->
+        val sessions = when (section) {
+            "finished" -> state.finished
+            "reviewed" -> state.reviewed
+            else -> state.failed
+        }
+        ClearSectionDialog(
+            section = section,
+            count = sessions.size,
+            onDismiss = { clearSection = null },
+            onConfirm = {
+                clearSection = null
+                val ids = sessions.map { it.id }
+                when (section) {
+                    "finished" -> actions.clearFinished(ids)
+                    "reviewed" -> actions.clearReviewed(ids)
+                    else -> actions.clearFailed(ids)
+                }
             },
         )
     }
@@ -555,7 +560,7 @@ fun QueueList(
         if (state.failed.isNotEmpty()) {
             sectionHeader("Failed", state.failed.size, failedOpen,
                 onToggle = { failedOpen = !failedOpen },
-                onLongPress = { clearFailedOpen = true })
+                onLongPress = { clearSection = "failed" })
             if (failedOpen) {
                 items(state.failed, key = { "fail-${it.id}" }) { s ->
                     SessionCard(
@@ -570,7 +575,12 @@ fun QueueList(
             }
         }
 
-        sectionHeader("Finished", state.finished.size, finishedOpen) { finishedOpen = !finishedOpen }
+        sectionHeader("Finished", state.finished.size, finishedOpen,
+            onToggle = { finishedOpen = !finishedOpen },
+            // The header also renders when empty ("Nothing finished.");
+            // a long-press with nothing to clear opens no dialog.
+            onLongPress = if (state.finished.isEmpty()) null
+                else ({ clearSection = "finished" }))
         if (!finishedOpen) {
         } else if (state.finished.isEmpty()) {
             item(key = "finished-empty") { EmptyText("Nothing finished.") }
@@ -588,7 +598,9 @@ fun QueueList(
         }
 
         if (state.reviewed.isNotEmpty()) {
-            sectionHeader("Reviewed", state.reviewed.size, reviewedOpen) { reviewedOpen = !reviewedOpen }
+            sectionHeader("Reviewed", state.reviewed.size, reviewedOpen,
+                onToggle = { reviewedOpen = !reviewedOpen },
+                onLongPress = { clearSection = "reviewed" })
             if (reviewedOpen) {
                 items(state.reviewed, key = { "rev-${it.id}" }) { s ->
                     SessionCard(
@@ -603,6 +615,37 @@ fun QueueList(
             }
         }
     }
+}
+
+/** Shared confirmation dialog for the settled sections' long-press
+ *  "clear all" (Failed/Finished/Reviewed): one wording, the section
+ *  name swapped in. Confirm settles every session in the section and
+ *  removes the records, through the same close path for all three. */
+@Composable
+private fun ClearSectionDialog(
+    section: String,
+    count: Int,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Clear $section sessions?") },
+        text = {
+            Text(
+                "Clear $count $section " +
+                    (if (count == 1) "session" else "sessions") +
+                    "? Clearing settles their dev sessions and " +
+                    "removes the records from the list.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text("Clear") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1265,4 +1308,48 @@ private fun DetailSection(title: String) {
     Spacer(Modifier.height(6.dp))
     Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+}
+
+/** Host-side preview renders (the android-preview rung): the three
+ *  clear-all dialogs, the two new ones beside the Failed original,
+ *  plus the singular form. Sample counts only, no state. The Surface
+ *  wrapper mirrors the reminders preview theme: layoutlib needs a
+ *  sized host view for the dialog sub-window to render. */
+@Preview(name = "clear finished dialog", device = "spec:width=393dp,height=851dp", showBackground = true)
+@Composable
+fun ClearFinishedDialogPreview() {
+    DevQueueTheme {
+        Surface(Modifier.fillMaxSize()) {
+            ClearSectionDialog(
+                section = "finished", count = 2,
+                onDismiss = {}, onConfirm = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "clear reviewed dialog", device = "spec:width=393dp,height=851dp", showBackground = true)
+@Composable
+fun ClearReviewedDialogPreview() {
+    DevQueueTheme {
+        Surface(Modifier.fillMaxSize()) {
+            ClearSectionDialog(
+                section = "reviewed", count = 3,
+                onDismiss = {}, onConfirm = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "clear failed dialog singular", device = "spec:width=393dp,height=851dp", showBackground = true)
+@Composable
+fun ClearFailedDialogSingularPreview() {
+    DevQueueTheme {
+        Surface(Modifier.fillMaxSize()) {
+            ClearSectionDialog(
+                section = "failed", count = 1,
+                onDismiss = {}, onConfirm = {},
+            )
+        }
+    }
 }
