@@ -47,6 +47,12 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // The release script ships this variant: debug-signed so
+            // it installs with the same key as the deployed build and
+            // android-release's signature gate still applies (unsigned
+            // release APKs produce app-release-unsigned.apk, which the
+            // release script can neither find nor install).
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
