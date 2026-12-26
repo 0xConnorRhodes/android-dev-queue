@@ -1,4 +1,4 @@
-* One bulk call clears a section; clear events land in a shareable log
+* One bulk call clears a section; clear events land in a shareable log (v61)
 <2026-12-25 Fri>
 
 The Finished, Reviewed, and Failed long-press clear now sends one
