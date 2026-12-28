@@ -277,9 +277,16 @@ print(found)
 
 # Status bar height in px from the WindowManager insets source ("" if unknown).
 e2e_status_bar_height() {
-    adb_e shell dumpsys window 2>/dev/null \
+    # Fail-soft, not fail-loud: older devices (EMUI API 24) have no
+    # "type=statusBars frame=" line in dumpsys window at all. Under
+    # pipefail a bare grep miss would fail the caller's assignment
+    # before its own "${sb:-0}" fallback could run, killing the
+    # scenario silently. An empty result here means "unknown", and
+    # every caller already defaults it to 0.
+    { adb_e shell dumpsys window 2>/dev/null \
         | grep -m1 -oE 'type=statusBars frame=\[0,0\]\[[0-9]+,[0-9]+\]' \
-        | sed -E 's/.*\[0,0\]\[[0-9]+,([0-9]+)\]/\1/' | tr -d '\r'
+        | sed -E 's/.*\[0,0\]\[[0-9]+,([0-9]+)\]/\1/' \
+        | tr -d '\r'; } || true
 }
 
 # Deterministic "not hidden by system bars" check. uiautomator dumps a node
