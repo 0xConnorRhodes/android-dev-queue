@@ -1,4 +1,4 @@
-* Session-event notifications are back, off by default, with a Settings toggle
+* Session-event notifications are back, off by default, with a Settings toggle (v62)
 <2026-12-28 Tue>
 
 The app registers a UnifiedPush endpoint again and posts a
