@@ -56,7 +56,27 @@ class SettingsStoreTest {
         assertEquals("https://api.z.ai/api/monitor/usage/quota/limit", store.current().zaiQuotaUrl)
     }
 
+    @Test
+    fun notifyToggleDefaultsOffAndRoundTrips() {
+        val store = SettingsStore(context)
+        assertFalse(store.notifyEnabled.value)
+        store.setNotifyEnabled(true)
+        assertTrue(store.notifyEnabled.value)
+        // A fresh store instance (next launch) reads the persisted value.
+        assertTrue(SettingsStore(context).notifyEnabled.value)
+        store.setNotifyEnabled(false)
+        assertFalse(SettingsStore(context).notifyEnabled.value)
+    }
 
+    @Test
+    fun notifyToggleDoesNotTouchServerSettings() {
+        val store = SettingsStore(context)
+        store.save(AppSettings(queueBaseUrl = "https://q.example.com", queueApiKey = "k"))
+        store.setNotifyEnabled(false)
+        val s = store.current()
+        assertEquals("https://q.example.com", s.queueBaseUrl)
+        assertEquals("k", s.queueApiKey)
+    }
 
     @Test
     fun blankUrlOrKeyIsNotConfigured() {

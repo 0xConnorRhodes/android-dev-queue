@@ -148,10 +148,12 @@ fun QueueScreen(
     onTestConnection: suspend (AppSettings) -> List<String> = { emptyList() },
     pendingImportUri: String? = null,
     settingsStore: SettingsStore? = null,
+    notifyEnabled: Boolean = true,
+    onSetNotifyEnabled: (Boolean) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
-    // The session whose detail is open (card tap, or delivered
-    // through openSessionId). Saveable so a fold or
+    // The session whose detail is open (card tap or a notification
+    // tap delivered through openSessionId). Saveable so a fold or
     // theme recreation keeps the detail open.
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     // The settings form is a content swap like the detail view.
@@ -201,6 +203,8 @@ fun QueueScreen(
                 settings = settings,
                 pendingImportUri = pendingImportUri,
                 settingsStore = settingsStore,
+                notifyEnabled = notifyEnabled,
+                onSetNotifyEnabled = onSetNotifyEnabled,
                 onSave = {
                     showSettings = false
                     onSaveSettings(it)
@@ -1080,7 +1084,7 @@ private fun ControlsCard(state: QueueState, actions: QueueActions,
  *  the brief collapsed below it; then the needs-input question,
  *  the escalation flag, the manager's review rounds and log, and
  *  the host run log. Opened by tapping a card's description block
- * . Mark reviewed / Unreview POST the same actions as the cards;
+ *  or by a notification tap (deep link). Mark reviewed / Unreview POST the same actions as the cards;
  *  the mark is an optional operator override, never the close
  *  trigger: the daemon closes a finished record on the reviewing
  *  agent's recorded review (agent_review on the record). */

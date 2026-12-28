@@ -153,9 +153,10 @@ DQ_LAUNCH() {
     # Configure the app from scratch on a pristine AVD: force-stop (a
     # previous leg may have left it up), clear app data (a stale
     # settings file from an earlier run would win over the seed), seed
-    # the settings file, and pre-grant POST_NOTIFICATIONS (the app asks
-    # on first open, and on a pristine AVD the system prompt would
-    # cover the UI every scenario waits on).
+    # the settings file, and pre-grant POST_NOTIFICATIONS (the app
+    # only asks once its notifications toggle is on; the grant keeps
+    # the notify-toggle ON leg's push visible without a system
+    # prompt covering the UI).
     adb_e shell am force-stop "$PKG" >/dev/null 2>&1 || true
     adb_e shell pm clear "$PKG" >/dev/null
     dq_seed_settings

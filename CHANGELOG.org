@@ -1,3 +1,23 @@
+* Session-event notifications are back, off by default, with a Settings toggle
+<2026-12-28 Tue>
+
+The app registers a UnifiedPush endpoint again and posts a
+notification when a dev session finishes, needs input, or
+escalates. A notification tap opens that session's detail. The
+Settings form carries a Session events switch, and it starts off:
+on a fresh install and after an update nothing is registered and
+the server sends nothing until the switch goes on. Switching off
+is a full teardown, not a mute: the saved endpoint is dropped, the
+server is told to stop sending, and the UnifiedPush distributor is
+unregistered, so nothing wakes the app; the delivery handler also
+refuses every payload while off. Switching on registers the
+endpoint again and re-ships a saved endpoint, and alerts resume.
+The toggle lives outside the settings bundle, so imports and the
+form's Save never touch it. Unit tests pin the payload parse, the
+notification text and icon, the toggle gate, and the endpoint
+teardown; the notify-toggle e2e scenario drives the switch against
+the API double.
+
 * One bulk call clears a section; clear events land in a shareable log (v61)
 <2026-12-25 Fri>
 
