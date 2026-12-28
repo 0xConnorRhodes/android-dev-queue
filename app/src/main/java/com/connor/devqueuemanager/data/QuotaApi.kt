@@ -17,6 +17,9 @@ class QuotaApi(
     private val key: String,
     private val url: String,
     private val callTimeoutSeconds: Long = 15,
+    /** PEM bytes of extra trusted roots (the bundled Let's Encrypt
+     *  roots old Android stores lack); empty = system store alone. */
+    private val extraCaPems: List<ByteArray> = emptyList(),
 ) {
     private val client = OkHttpClient.Builder()
         .followRedirects(false)
@@ -24,6 +27,7 @@ class QuotaApi(
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(callTimeoutSeconds, TimeUnit.SECONDS)
+        .let { AppTrust.install(it, extraCaPems) }
         .build()
 
     /** Returns the raw response body; throws [ApiException] with the raw

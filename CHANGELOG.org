@@ -1,3 +1,28 @@
+* The queue connects on Android 7 again, and the settings import picker accepts any file (v65)
+<2026-12-28 Tue>
+
+The queue connection failed on the Android 7 tablet with "Trust
+anchor for certification path not found": the queue server's Let's
+Encrypt chain anchors in roots the Android 7 system trust store
+predates, so the tablet could not build a trusted path to it, while
+the quota endpoint kept working. The app now trusts the two missing
+Let's Encrypt roots, ISRG Root X2 and ISRG Root YE, beside the
+system store. A chain is accepted only when the system store
+accepts it or it chains to one of the bundled roots; hostname
+checking is unchanged, and every host that validated before still
+validates, the quota endpoint included. The two roots ship inside
+the APK and their fingerprints were verified against the chain the
+queue server actually presents. A chain that no store accepts still
+fails with the raw system error.
+
+Importing a settings file on the same tablet could not find the
+file: the import picker filtered by three MIME types, and the
+tablet's documents provider reports none of them for .json files,
+so the file never appeared in the picker. The import picker now
+accepts every file type. Picking a non-settings file still fails in
+the existing validation, with the raw error, before anything is
+written.
+
 * Session-event notifications are back, off by default, with a Settings toggle (v64)
 <2026-12-28 Tue>
 

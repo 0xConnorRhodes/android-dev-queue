@@ -36,6 +36,9 @@ class QueueApi(
     private val key: String,
     private val baseUrl: String,
     private val callTimeoutSeconds: Long = 15,
+    /** PEM bytes of extra trusted roots (the bundled Let's Encrypt
+     *  roots old Android stores lack); empty = system store alone. */
+    private val extraCaPems: List<ByteArray> = emptyList(),
 ) {
     // callTimeout bounds the WHOLE call, including DNS resolution and
     // the TLS handshake. The per-phase timeouts alone do not bound a
@@ -45,6 +48,7 @@ class QueueApi(
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(callTimeoutSeconds, TimeUnit.SECONDS)
+        .let { AppTrust.install(it, extraCaPems) }
         .build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 

@@ -1,6 +1,7 @@
 package com.connor.devqueuemanager.data
 
 import android.content.Context
+import com.connor.devqueuemanager.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -67,19 +68,27 @@ class QueueRepository(
     private val cacheFile = File(cacheDir, "state.json")
     private val quotaCacheFile = File(cacheDir, "quota.json")
 
+    /** The bundled Let's Encrypt roots the API 24 (Android 7) trust
+     *  store predates, read once (AppTrust adds them beside the
+     *  system store; see data/AppTrust.kt). */
+    private val bundledCaPems = listOf(R.raw.isrg_root_x2, R.raw.isrg_root_ye)
+        .map { res -> appContext.resources.openRawResource(res).use { it.readBytes() } }
+
     /** The API client for the current settings. The queue URL is stored
      *  without its trailing slash; the API paths are relative, so the
      *  slash goes back on here. */
     fun queueApi(): QueueApi {
         val s = settingsStore.current()
         return QueueApi(key = s.queueApiKey, baseUrl = s.queueBaseUrl + "/",
-                        callTimeoutSeconds = callTimeoutSeconds)
+                        callTimeoutSeconds = callTimeoutSeconds,
+                        extraCaPems = bundledCaPems)
     }
 
     private fun quotaApi(): QuotaApi {
         val s = settingsStore.current()
         return QuotaApi(key = s.zaiApiKey, url = s.zaiQuotaUrl,
-                        callTimeoutSeconds = callTimeoutSeconds)
+                        callTimeoutSeconds = callTimeoutSeconds,
+                        extraCaPems = bundledCaPems)
     }
 
     private fun queueConfigured(): Boolean = settingsStore.current().queueConfigured
@@ -225,6 +234,7 @@ class QueueRepository(
                     key = s.queueApiKey,
                     baseUrl = s.queueBaseUrl.trim().trimEnd('/') + "/",
                     callTimeoutSeconds = callTimeoutSeconds,
+                    extraCaPems = bundledCaPems,
                 )
                 val st = api.getState()
                 val n = st.queued.size + st.running.size +
@@ -237,7 +247,8 @@ class QueueRepository(
         if (s.zaiApiKey.isNotBlank()) {
             quotaProbe = {
                 val raw = QuotaApi(key = s.zaiApiKey, url = s.zaiQuotaUrl,
-                                   callTimeoutSeconds = callTimeoutSeconds)
+                                   callTimeoutSeconds = callTimeoutSeconds,
+                                   extraCaPems = bundledCaPems)
                     .getQuota()
                 "Quota: OK (${GlmQuotaParser.parse(raw).usedPercent}% used)"
             }

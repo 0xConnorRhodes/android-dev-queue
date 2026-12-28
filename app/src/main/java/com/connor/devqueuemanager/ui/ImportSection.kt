@@ -140,9 +140,7 @@ fun ImportSection(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .clickable {
-                    picker.launch(
-                        arrayOf("application/json", "text/plain", "application/octet-stream")
-                    )
+                    picker.launch(IMPORT_MIME_TYPES)
                 }
                 .padding(vertical = 8.dp, horizontal = 4.dp),
         )
@@ -239,11 +237,14 @@ fun ImportSection(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .clickable {
-                    picker.launch(
-                        arrayOf("application/json", "text/plain", "application/octet-stream")
-                    )
+                    picker.launch(IMPORT_MIME_TYPES)
                 }
                 .padding(vertical = 8.dp, horizontal = 4.dp),
         )
     }
 }
+
+// */* on purpose: pickers that filter strictly by the provider-reported
+// MIME type (EMUI) hide .json files whose provider doesn't declare
+// application/json. The import path validates the picked file anyway.
+internal val IMPORT_MIME_TYPES = arrayOf("*/*")
